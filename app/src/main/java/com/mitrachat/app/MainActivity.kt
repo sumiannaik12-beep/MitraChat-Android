@@ -184,6 +184,18 @@ private fun MitraChatHome(activity: MainActivity) {
         }
     }
 
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            activity.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     LaunchedEffect(smsItems, contactsGranted, permissionRefresh) {
         contactNames = if (contactsGranted) {
             withContext(Dispatchers.IO) { loadContactNames(activity, smsItems.map { it.address }.toSet()) }

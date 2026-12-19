@@ -66,8 +66,24 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private fun isDefaultSmsApp(context: Context): Boolean =
-    Telephony.Sms.getDefaultSmsPackage(context) == context.packageName
+private fun isDefaultSmsApp(context: Context): Boolean {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val roleManager = context.getSystemService(RoleManager::class.java)
+        roleManager?.isRoleHeld(RoleManager.ROLE_SMS) == true
+    } else {
+        Telephony.Sms.getDefaultSmsPackage(context) == context.packageName
+    }
+}
+
+private fun smsRoleDiagnostic(context: Context): String {
+    val defaultPackage = Telephony.Sms.getDefaultSmsPackage(context) ?: "none"
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val roleManager = context.getSystemService(RoleManager::class.java)
+        "SMS role held: ${roleManager?.isRoleHeld(RoleManager.ROLE_SMS)} • Default package: $defaultPackage"
+    } else {
+        "Default SMS package: $defaultPackage"
+    }
+}
 
 private fun loadSms(context: Context): List<SmsItem> {
     if (!isDefaultSmsApp(context)) return emptyList()
@@ -128,6 +144,7 @@ private fun MitraChatHome(activity: MainActivity) {
 
     LaunchedEffect(resumeTick) {
         isDefault = isDefaultSmsApp(activity)
+        inboxStatus = smsRoleDiagnostic(activity)
         permissionRefresh++
     }
 
@@ -164,6 +181,8 @@ private fun MitraChatHome(activity: MainActivity) {
         ActivityResultContracts.StartActivityForResult()
     ) {
         isDefault = isDefaultSmsApp(activity)
+        inboxStatus = smsRoleDiagnostic(activity)
+        permissionRefresh++
     }
 
     fun requestSmsRole() {

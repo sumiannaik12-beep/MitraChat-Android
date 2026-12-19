@@ -47,6 +47,8 @@ private data class SmsItem(
     val read: Boolean
 )
 
+private data class ContactItem(val name: String, val number: String)
+
 class MainActivity : ComponentActivity() {
     var resumeTick by mutableIntStateOf(0)
         private set
@@ -114,6 +116,33 @@ private fun loadContactNames(context: Context, numbers: Set<String>): Map<String
     return names
 }
 
+private fun loadAllContacts(context: Context): List<ContactItem> {
+    if (context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return emptyList()
+    val contacts = linkedMapOf<String, ContactItem>()
+    val projection = arrayOf(
+        ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+        ContactsContract.CommonDataKinds.Phone.NUMBER
+    )
+    context.contentResolver.query(
+        ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+        projection,
+        null,
+        null,
+        "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} COLLATE NOCASE ASC"
+    )?.use { cursor ->
+        val nameIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+        val numberIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+        while (cursor.moveToNext()) {
+            val name = if (nameIndex >= 0) cursor.getString(nameIndex).orEmpty() else ""
+            val number = if (numberIndex >= 0) cursor.getString(numberIndex).orEmpty() else ""
+            if (name.isNotBlank() && number.isNotBlank()) {
+                contacts.putIfAbsent(number, ContactItem(name, number))
+            }
+        }
+    }
+    return contacts.values.toList()
+}
+
 private fun loadSms(context: Context): List<SmsItem> {
     if (!isDefaultSmsApp(context)) return emptyList()
     val result = mutableListOf<SmsItem>()
@@ -149,6 +178,8 @@ private fun loadSms(context: Context): List<SmsItem> {
 private fun MitraChatHome(activity: MainActivity) {
     var search by remember { mutableStateOf("") }
     var showUnreadOnly by remember { mutableStateOf(false) }
+    var showContacts by remember { mutableStateOf(false) }
+    var allContacts by remember { mutableStateOf(emptyList<ContactItem>()) }
     var selectedAddress by remember { mutableStateOf<String?>(null) }
     var replyText by remember { mutableStateOf("") }
     var replyStatus by remember { mutableStateOf("") }
@@ -195,6 +226,10 @@ private fun MitraChatHome(activity: MainActivity) {
         ) {
             notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
+    }
+
+    LaunchedEffect(contactsGranted, permissionRefresh) {
+        allContacts = if (contactsGranted) withContext(Dispatchers.IO) { loadAllContacts(activity) } else emptyList()
     }
 
     LaunchedEffect(smsItems, contactsGranted, permissionRefresh) {
@@ -274,7 +309,7 @@ private fun MitraChatHome(activity: MainActivity) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (selectedAddress != null) {
-                        Text("‹", color = Ink, fontSize = 34.sp, modifier = Modifier.clickable { selectedAddress = null; replyText = "" }.padding(end = 12.dp))
+                        Text("‹", color = Ink, fontSize = 34.sp, modifier = Modifier.clickable { selectedAddress = null; replyText = ""; showContacts = false }.padding(end = 12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(contactNames[selectedAddress] ?: selectedAddress.orEmpty(), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                             Text(selectedAddress.orEmpty(), color = Muted, fontSize = 13.sp)
@@ -285,6 +320,27 @@ private fun MitraChatHome(activity: MainActivity) {
                             Text(if (isDefault) "SMS inbox • ${smsItems.count { it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && !it.read }} unread" else "Messages", color = Muted, fontSize = 14.sp)
                         }
                         Text("⋮", color = Ink, fontSize = 27.sp, modifier = Modifier.padding(horizontal = 8.dp))
+                    }
+                }
+
+                if (selectedAddress == null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        FilterChip(
+                            selected = !showContacts,
+                            onClick = { showContacts = false },
+                            label = { Text("Messages") }
+                        )
+                        FilterChip(
+                            selected = showContacts,
+                            onClick = {
+                                showContacts = true
+                                if (!contactsGranted) contactsPermissionLauncher.launch(android.Manifest.permission.READ_CONTACTS)
+                            },
+                            label = { Text("Contacts") }
+                        )
                     }
                 }
 
@@ -346,7 +402,7 @@ private fun MitraChatHome(activity: MainActivity) {
                             onValueChange = { search = it },
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                             singleLine = true,
-                            placeholder = { Text("Search messages or numbers") },
+                            placeholder = { Text(if (showContacts) "Search contacts" else "Search messages or numbers") },
                             leadingIcon = { Text("⌕", fontSize = 23.sp, color = Muted) },
                             shape = RoundedCornerShape(28.dp),
                             colors = TextFieldDefaults.colors(
@@ -373,29 +429,65 @@ private fun MitraChatHome(activity: MainActivity) {
                 }
 
                 if (selectedAddress == null) {
-                    Text(if (isDefault) "SMS messages" else "Ready to set up", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 22.dp, top = 18.dp, bottom = 10.dp))
-                    Text(inboxStatus, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp))
-                    val visibleItems = smsItems.filter { (!showUnreadOnly || (it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && !it.read)) && (it.address.contains(search, ignoreCase = true) || it.body.contains(search, ignoreCase = true) || (contactNames[it.address]?.contains(search, ignoreCase = true) == true)) }
-                    if (isDefault && visibleItems.isEmpty()) {
-                        Text(if (showUnreadOnly) "No unread SMS found." else "No matching SMS found.", color = Muted, modifier = Modifier.padding(22.dp))
-                    } else if (isDefault) {
-                        LazyColumn(modifier = Modifier.fillMaxSize()) {
-                            items(visibleItems) { sms -> SmsRow(sms, contactNames[sms.address]) {
-                                selectedAddress = sms.address
-                                replyStatus = ""
-                                scope.launch {
-                                    withContext(Dispatchers.IO) {
-                                        val values = ContentValues().apply { put(Telephony.Sms.READ, 1) }
-                                        activity.contentResolver.update(
-                                            Telephony.Sms.CONTENT_URI,
-                                            values,
-                                            "${Telephony.Sms.ADDRESS} = ? AND ${Telephony.Sms.READ} = 0",
-                                            arrayOf(sms.address)
-                                        )
+                    if (showContacts) {
+                        Text("Saved contacts • ${allContacts.size}", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 22.dp, top = 18.dp, bottom = 10.dp))
+                        val visibleContacts = allContacts.filter {
+                            it.name.contains(search, ignoreCase = true) || it.number.contains(search, ignoreCase = true)
+                        }
+                        if (!contactsGranted) {
+                            Text("Contacts permission allow karo, phir saved contacts yahan dikhenge.", color = Muted, modifier = Modifier.padding(22.dp))
+                        } else if (visibleContacts.isEmpty()) {
+                            Text(if (search.isBlank()) "No saved contacts found." else "No matching contacts found.", color = Muted, modifier = Modifier.padding(22.dp))
+                        } else {
+                            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                items(visibleContacts) { contact ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().clickable {
+                                            selectedAddress = contact.number
+                                            replyStatus = ""
+                                            replyText = ""
+                                        }.padding(horizontal = 18.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.size(52.dp).background(Color(0xFFDCE8EF), CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(contact.name.take(1).uppercase(), color = Brand, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                        Column(modifier = Modifier.weight(1f).padding(start = 14.dp)) {
+                                            Text(contact.name, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                            Text(contact.number, color = Muted, fontSize = 13.sp)
+                                        }
                                     }
-                                    smsItems = withContext(Dispatchers.IO) { loadSms(activity) }
                                 }
-                            } }
+                            }
+                        }
+                    } else {
+                        Text(if (isDefault) "SMS messages" else "Ready to set up", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 22.dp, top = 18.dp, bottom = 10.dp))
+                        Text(inboxStatus, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp))
+                        val visibleItems = smsItems.filter { (!showUnreadOnly || (it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && !it.read)) && (it.address.contains(search, ignoreCase = true) || it.body.contains(search, ignoreCase = true) || (contactNames[it.address]?.contains(search, ignoreCase = true) == true)) }
+                        if (isDefault && visibleItems.isEmpty()) {
+                            Text(if (showUnreadOnly) "No unread SMS found." else "No matching SMS found.", color = Muted, modifier = Modifier.padding(22.dp))
+                        } else if (isDefault) {
+                            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                items(visibleItems) { sms -> SmsRow(sms, contactNames[sms.address]) {
+                                    selectedAddress = sms.address
+                                    replyStatus = ""
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            val values = ContentValues().apply { put(Telephony.Sms.READ, 1) }
+                                            activity.contentResolver.update(
+                                                Telephony.Sms.CONTENT_URI,
+                                                values,
+                                                "${Telephony.Sms.ADDRESS} = ? AND ${Telephony.Sms.READ} = 0",
+                                                arrayOf(sms.address)
+                                            )
+                                        }
+                                        smsItems = withContext(Dispatchers.IO) { loadSms(activity) }
+                                    }
+                                } }
+                            }
                         }
                     }
                 } else {

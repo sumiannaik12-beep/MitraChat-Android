@@ -1,8 +1,17 @@
 package com.mitrachat.app
 
+import android.app.role.RoleManager
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.telephony.SmsManager
+import android.provider.Telephony
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -24,6 +33,12 @@ private val Muted = Color(0xFF687078)
 private val Brand = Color(0xFF176B87)
 private val Canvas = Color(0xFFF7F9FC)
 
+private data class SmsItem(
+    val address: String,
+    val body: String,
+    val date: Long
+)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,27 +48,72 @@ class MainActivity : ComponentActivity() {
                 background = Canvas,
                 surface = Color.White
             )) {
-                MitraChatHome()
+                MitraChatHome(this)
             }
         }
     }
 }
 
-private data class ChatPreview(
-    val name: String,
-    val message: String,
-    val time: String,
-    val initials: String
-)
+private fun isDefaultSmsApp(context: Context): Boolean =
+    Telephony.Sms.getDefaultSmsPackage(context) == context.packageName
 
-private val demoChats = listOf(
-    ChatPreview("MitraChat", "Welcome! Your native app is ready to build.", "Now", "M"),
-    ChatPreview("Messages", "Your conversations will appear here.", "—", "M")
-)
+private fun loadSms(context: Context): List<SmsItem> {
+    if (!isDefaultSmsApp(context)) return emptyList()
+    val result = mutableListOf<SmsItem>()
+    val projection = arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE)
+    context.contentResolver.query(
+        Telephony.Sms.CONTENT_URI,
+        projection,
+        null,
+        null,
+        "${Telephony.Sms.DATE} DESC"
+    )?.use { cursor ->
+        val addressIndex = cursor.getColumnIndex(Telephony.Sms.ADDRESS)
+        val bodyIndex = cursor.getColumnIndex(Telephony.Sms.BODY)
+        val dateIndex = cursor.getColumnIndex(Telephony.Sms.DATE)
+        while (cursor.moveToNext()) {
+            result.add(
+                SmsItem(
+                    address = if (addressIndex >= 0) cursor.getString(addressIndex).orEmpty() else "Unknown",
+                    body = if (bodyIndex >= 0) cursor.getString(bodyIndex).orEmpty() else "",
+                    date = if (dateIndex >= 0) cursor.getLong(dateIndex) else 0L
+                )
+            )
+        }
+    }
+    return result
+}
 
 @Composable
-private fun MitraChatHome() {
+private fun MitraChatHome(activity: MainActivity) {
     var search by remember { mutableStateOf("") }
+    var isDefault by remember { mutableStateOf(isDefaultSmsApp(activity)) }
+    var smsItems by remember { mutableStateOf(loadSms(activity)) }
+    var showCompose by remember { mutableStateOf(false) }
+    var phoneNumber by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("") }
+
+    val roleLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        isDefault = isDefaultSmsApp(activity)
+        smsItems = loadSms(activity)
+    }
+
+    fun requestSmsRole() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roleManager = activity.getSystemService(RoleManager::class.java)
+            if (roleManager.isRoleAvailable(RoleManager.ROLE_SMS)) {
+                roleLauncher.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_SMS))
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            roleLauncher.launch(Intent(Telephony.Sms.Intents.ACTION_CHANGE_DEFAULT).putExtra(
+                Telephony.Sms.Intents.EXTRA_PACKAGE_NAME, activity.packageName
+            ))
+        }
+    }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Canvas) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -64,9 +124,26 @@ private fun MitraChatHome() {
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("MitraChat", color = Ink, fontSize = 29.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Messages", color = Muted, fontSize = 14.sp)
+                        Text(if (isDefault) "SMS inbox" else "Messages", color = Muted, fontSize = 14.sp)
                     }
                     Text("⋮", color = Ink, fontSize = 27.sp, modifier = Modifier.padding(horizontal = 8.dp))
+                }
+
+                if (!isDefault) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFE7F0F5))
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text("Set MitraChat as your default SMS app", fontWeight = FontWeight.SemiBold, color = Ink)
+                            Spacer(Modifier.height(6.dp))
+                            Text("This is needed to read and send SMS from your SIM.", color = Muted, fontSize = 13.sp)
+                            Spacer(Modifier.height(10.dp))
+                            Button(onClick = { requestSmsRole() }) {
+                                Text("Set as default SMS app")
+                            }
+                        }
+                    }
                 }
 
                 TextField(
@@ -85,21 +162,39 @@ private fun MitraChatHome() {
                     )
                 )
 
-                Text("Recent", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(start = 22.dp, top = 18.dp, bottom = 10.dp))
+                Text(
+                    if (isDefault) "SMS messages" else "Ready to set up",
+                    color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(start = 22.dp, top = 18.dp, bottom = 10.dp)
+                )
 
-                val visibleChats = demoChats.filter {
-                    it.name.contains(search, ignoreCase = true) ||
-                    it.message.contains(search, ignoreCase = true)
+                val visibleItems = smsItems.filter {
+                    it.address.contains(search, ignoreCase = true) ||
+                        it.body.contains(search, ignoreCase = true)
                 }
 
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    items(visibleChats) { chat -> ChatRow(chat) }
+                if (isDefault && visibleItems.isEmpty()) {
+                    Text("No SMS messages yet.", color = Muted, modifier = Modifier.padding(22.dp))
+                } else if (isDefault) {
+                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        items(visibleItems) { sms ->
+                            SmsRow(sms)
+                        }
+                    }
                 }
             }
 
             FloatingActionButton(
-                onClick = { },
+                onClick = {
+                    if (isDefault) {
+                        phoneNumber = ""
+                        message = ""
+                        status = ""
+                        showCompose = true
+                    } else {
+                        requestSmsRole()
+                    }
+                },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(22.dp),
                 containerColor = Brand,
                 contentColor = Color.White
@@ -108,10 +203,70 @@ private fun MitraChatHome() {
             }
         }
     }
+
+    if (showCompose) {
+        AlertDialog(
+            onDismissRequest = { showCompose = false },
+            title = { Text("New SMS") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = phoneNumber,
+                        onValueChange = { phoneNumber = it },
+                        label = { Text("Phone number") },
+                        singleLine = true
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = message,
+                        onValueChange = { message = it },
+                        label = { Text("Message") }
+                    )
+                    if (status.isNotBlank()) {
+                        Text(status, color = Muted, fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val number = phoneNumber.trim()
+                    val text = message.trim()
+                    if (number.isBlank() || text.isBlank()) {
+                        status = "Enter a phone number and message."
+                    } else {
+                        try {
+                            val values = ContentValues().apply {
+                                put(Telephony.Sms.ADDRESS, number)
+                                put(Telephony.Sms.BODY, text)
+                                put(Telephony.Sms.DATE, System.currentTimeMillis())
+                                put(Telephony.Sms.READ, 1)
+                                put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_QUEUED)
+                            }
+                            val uri = activity.contentResolver.insert(Telephony.Sms.Outbox.CONTENT_URI, values)
+                            SmsManager.getDefault().sendTextMessage(number, null, text, null, null)
+                            uri?.let {
+                                val sent = ContentValues().apply {
+                                    put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT)
+                                }
+                                activity.contentResolver.update(it, sent, null, null)
+                            }
+                            smsItems = loadSms(activity)
+                            showCompose = false
+                        } catch (error: Exception) {
+                            status = "Could not send SMS. Check SIM and network."
+                        }
+                    }
+                }) { Text("Send") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCompose = false }) { Text("Cancel") }
+            }
+        )
+    }
 }
 
 @Composable
-private fun ChatRow(chat: ChatPreview) {
+private fun SmsRow(sms: SmsItem) {
     Row(
         modifier = Modifier.fillMaxWidth().clickable { }.padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -120,13 +275,12 @@ private fun ChatRow(chat: ChatPreview) {
             modifier = Modifier.size(54.dp).background(Color(0xFFDCE8EF), CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Text(chat.initials, color = Brand, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+            Text(sms.address.take(1).uppercase(), color = Brand, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
         }
         Column(modifier = Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.Center) {
-            Text(chat.name, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(sms.address, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Spacer(modifier = Modifier.size(4.dp))
-            Text(chat.message, color = Muted, fontSize = 13.sp, maxLines = 1)
+            Text(sms.body, color = Muted, fontSize = 13.sp, maxLines = 1)
         }
-        Text(chat.time, color = Muted, fontSize = 12.sp)
     }
 }

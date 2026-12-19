@@ -33,6 +33,10 @@
         </activity>
 
         <receiver
+            android:name=".SmsSentReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".SmsReceiver"
             android:permission="android.permission.BROADCAST_SMS"
             android:exported="true">

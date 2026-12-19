@@ -43,7 +43,8 @@ private data class SmsItem(
     val address: String,
     val body: String,
     val date: Long,
-    val type: Int
+    val type: Int,
+    val read: Boolean
 )
 
 class MainActivity : ComponentActivity() {
@@ -116,7 +117,7 @@ private fun loadContactNames(context: Context, numbers: Set<String>): Map<String
 private fun loadSms(context: Context): List<SmsItem> {
     if (!isDefaultSmsApp(context)) return emptyList()
     val result = mutableListOf<SmsItem>()
-    val projection = arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE)
+    val projection = arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE, Telephony.Sms.READ)
     context.contentResolver.query(
         Telephony.Sms.CONTENT_URI,
         projection,
@@ -128,13 +129,15 @@ private fun loadSms(context: Context): List<SmsItem> {
         val bodyIndex = cursor.getColumnIndex(Telephony.Sms.BODY)
         val dateIndex = cursor.getColumnIndex(Telephony.Sms.DATE)
         val typeIndex = cursor.getColumnIndex(Telephony.Sms.TYPE)
+        val readIndex = cursor.getColumnIndex(Telephony.Sms.READ)
         while (cursor.moveToNext()) {
             result.add(
                 SmsItem(
                     address = if (addressIndex >= 0) cursor.getString(addressIndex).orEmpty() else "Unknown",
                     body = if (bodyIndex >= 0) cursor.getString(bodyIndex).orEmpty() else "",
                     date = if (dateIndex >= 0) cursor.getLong(dateIndex) else 0L,
-                    type = if (typeIndex >= 0) cursor.getInt(typeIndex) else Telephony.Sms.MESSAGE_TYPE_INBOX
+                    type = if (typeIndex >= 0) cursor.getInt(typeIndex) else Telephony.Sms.MESSAGE_TYPE_INBOX,
+                    read = readIndex < 0 || cursor.getInt(readIndex) == 1
                 )
             )
         }
@@ -266,7 +269,7 @@ private fun MitraChatHome(activity: MainActivity) {
                     } else {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("MitraChat", color = Ink, fontSize = 29.sp, fontWeight = FontWeight.SemiBold)
-                            Text(if (isDefault) "SMS inbox" else "Messages", color = Muted, fontSize = 14.sp)
+                            Text(if (isDefault) "SMS inbox • ${smsItems.count { it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && !it.read }} unread" else "Messages", color = Muted, fontSize = 14.sp)
                         }
                         Text("⋮", color = Ink, fontSize = 27.sp, modifier = Modifier.padding(horizontal = 8.dp))
                     }
@@ -347,7 +350,22 @@ private fun MitraChatHome(activity: MainActivity) {
                         Text("No SMS messages yet.", color = Muted, modifier = Modifier.padding(22.dp))
                     } else if (isDefault) {
                         LazyColumn(modifier = Modifier.fillMaxSize()) {
-                            items(visibleItems) { sms -> SmsRow(sms, contactNames[sms.address]) { selectedAddress = sms.address; replyStatus = "" } }
+                            items(visibleItems) { sms -> SmsRow(sms, contactNames[sms.address]) {
+                                selectedAddress = sms.address
+                                replyStatus = ""
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        val values = ContentValues().apply { put(Telephony.Sms.READ, 1) }
+                                        activity.contentResolver.update(
+                                            Telephony.Sms.CONTENT_URI,
+                                            values,
+                                            "${Telephony.Sms.ADDRESS} = ? AND ${Telephony.Sms.READ} = 0",
+                                            arrayOf(sms.address)
+                                        )
+                                    }
+                                    smsItems = withContext(Dispatchers.IO) { loadSms(activity) }
+                                }
+                            } }
                         }
                     }
                 } else {
@@ -487,9 +505,9 @@ private fun SmsRow(sms: SmsItem, displayName: String?, onClick: () -> Unit) {
             Text((displayName ?: sms.address).take(1).uppercase(), color = Brand, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
         }
         Column(modifier = Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.Center) {
-            Text(displayName ?: sms.address, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(displayName ?: sms.address, color = Ink, fontSize = 16.sp, fontWeight = if (!sms.read && sms.type == Telephony.Sms.MESSAGE_TYPE_INBOX) FontWeight.Bold else FontWeight.SemiBold)
             Spacer(modifier = Modifier.size(4.dp))
-            Text(sms.body, color = Muted, fontSize = 13.sp, maxLines = 1)
+            Text(sms.body, color = Muted, fontSize = 13.sp, fontWeight = if (!sms.read && sms.type == Telephony.Sms.MESSAGE_TYPE_INBOX) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
         }
     }
 }

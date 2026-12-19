@@ -27,6 +27,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val Ink = Color(0xFF202124)
 private val Muted = Color(0xFF687078)
@@ -88,7 +91,16 @@ private fun loadSms(context: Context): List<SmsItem> {
 private fun MitraChatHome(activity: MainActivity) {
     var search by remember { mutableStateOf("") }
     var isDefault by remember { mutableStateOf(isDefaultSmsApp(activity)) }
-    var smsItems by remember { mutableStateOf(loadSms(activity)) }
+    var smsItems by remember { mutableStateOf(emptyList<SmsItem>()) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(isDefault) {
+        if (isDefault) {
+            smsItems = withContext(Dispatchers.IO) { loadSms(activity) }
+        } else {
+            smsItems = emptyList()
+        }
+    }
     var showCompose by remember { mutableStateOf(false) }
     var phoneNumber by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
@@ -98,7 +110,6 @@ private fun MitraChatHome(activity: MainActivity) {
         ActivityResultContracts.StartActivityForResult()
     ) {
         isDefault = isDefaultSmsApp(activity)
-        smsItems = loadSms(activity)
     }
 
     fun requestSmsRole() {
@@ -250,7 +261,9 @@ private fun MitraChatHome(activity: MainActivity) {
                                 }
                                 activity.contentResolver.update(it, sent, null, null)
                             }
-                            smsItems = loadSms(activity)
+                            scope.launch {
+                                smsItems = withContext(Dispatchers.IO) { loadSms(activity) }
+                            }
                             showCompose = false
                         } catch (error: Exception) {
                             status = "Could not send SMS. Check SIM and network."

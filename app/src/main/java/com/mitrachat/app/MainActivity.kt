@@ -4,6 +4,8 @@ import android.app.role.RoleManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.provider.ContactsContract
 import android.os.Build
 import android.os.Bundle
 import android.telephony.SmsManager
@@ -86,6 +88,31 @@ private fun smsRoleDiagnostic(context: Context): String {
     }
 }
 
+private fun loadContactNames(context: Context, numbers: Set<String>): Map<String, String> {
+    if (context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return emptyMap()
+    val names = mutableMapOf<String, String>()
+    for (number in numbers) {
+        try {
+            val lookupUri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
+            context.contentResolver.query(
+                lookupUri,
+                arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val name = cursor.getString(0)
+                    if (!name.isNullOrBlank()) names[number] = name
+                }
+            }
+        } catch (_: Exception) {
+            // Keep showing the phone number if a contact cannot be resolved.
+        }
+    }
+    return names
+}
+
 private fun loadSms(context: Context): List<SmsItem> {
     if (!isDefaultSmsApp(context)) return emptyList()
     val result = mutableListOf<SmsItem>()
@@ -124,6 +151,7 @@ private fun MitraChatHome(activity: MainActivity) {
     var isDefault by remember { mutableStateOf(isDefaultSmsApp(activity)) }
     val resumeTick = activity.resumeTick
     var smsItems by remember { mutableStateOf(emptyList<SmsItem>()) }
+    var contactNames by remember { mutableStateOf(emptyMap<String, String>()) }
     var inboxStatus by remember { mutableStateOf("Checking SMS access...") }
     var permissionRefresh by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
@@ -144,6 +172,23 @@ private fun MitraChatHome(activity: MainActivity) {
         }
         permissionRefresh++
     }
+    val contactsGranted = activity.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    val contactsPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            permissionRefresh++
+        }
+    }
+
+    LaunchedEffect(smsItems, contactsGranted, permissionRefresh) {
+        contactNames = if (contactsGranted) {
+            withContext(Dispatchers.IO) { loadContactNames(activity, smsItems.map { it.address }.toSet()) }
+        } else {
+            emptyMap()
+        }
+    }
+
     val hasSmsPermissions = requiredSmsPermissions.all { permission ->
         activity.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
     }
@@ -215,8 +260,8 @@ private fun MitraChatHome(activity: MainActivity) {
                     if (selectedAddress != null) {
                         Text("‹", color = Ink, fontSize = 34.sp, modifier = Modifier.clickable { selectedAddress = null; replyText = "" }.padding(end = 12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(selectedAddress ?: "", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                            Text("SMS conversation", color = Muted, fontSize = 13.sp)
+                            Text(contactNames[selectedAddress] ?: selectedAddress.orEmpty(), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                            Text(selectedAddress.orEmpty(), color = Muted, fontSize = 13.sp)
                         }
                     } else {
                         Column(modifier = Modifier.weight(1f)) {
@@ -239,6 +284,23 @@ private fun MitraChatHome(activity: MainActivity) {
                             Spacer(Modifier.height(10.dp))
                             Button(onClick = { requestSmsRole() }) {
                                 Text("Set as default SMS app")
+                            }
+                        }
+                    }
+                }
+
+                if (isDefault && !contactsGranted) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFE7F0F5))
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text("Show saved contact names", fontWeight = FontWeight.SemiBold, color = Ink)
+                            Spacer(Modifier.height(6.dp))
+                            Text("Allow Contacts access so MitraChat can show names instead of phone numbers. SMS will still work if you skip this.", color = Muted, fontSize = 13.sp)
+                            Spacer(Modifier.height(10.dp))
+                            Button(onClick = { contactsPermissionLauncher.launch(android.Manifest.permission.READ_CONTACTS) }) {
+                                Text("Allow Contacts")
                             }
                         }
                     }
@@ -285,7 +347,7 @@ private fun MitraChatHome(activity: MainActivity) {
                         Text("No SMS messages yet.", color = Muted, modifier = Modifier.padding(22.dp))
                     } else if (isDefault) {
                         LazyColumn(modifier = Modifier.fillMaxSize()) {
-                            items(visibleItems) { sms -> SmsRow(sms) { selectedAddress = sms.address; replyStatus = "" } }
+                            items(visibleItems) { sms -> SmsRow(sms, contactNames[sms.address]) { selectedAddress = sms.address; replyStatus = "" } }
                         }
                     }
                 } else {
@@ -413,7 +475,7 @@ private fun MitraChatHome(activity: MainActivity) {
 }
 
 @Composable
-private fun SmsRow(sms: SmsItem, onClick: () -> Unit) {
+private fun SmsRow(sms: SmsItem, displayName: String?, onClick: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -422,10 +484,10 @@ private fun SmsRow(sms: SmsItem, onClick: () -> Unit) {
             modifier = Modifier.size(54.dp).background(Color(0xFFDCE8EF), CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Text(sms.address.take(1).uppercase(), color = Brand, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+            Text((displayName ?: sms.address).take(1).uppercase(), color = Brand, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
         }
         Column(modifier = Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.Center) {
-            Text(sms.address, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(displayName ?: sms.address, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Spacer(modifier = Modifier.size(4.dp))
             Text(sms.body, color = Muted, fontSize = 13.sp, maxLines = 1)
         }

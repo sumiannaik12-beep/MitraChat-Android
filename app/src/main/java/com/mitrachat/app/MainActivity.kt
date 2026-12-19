@@ -328,7 +328,6 @@ private fun MitraChatHome(activity: MainActivity) {
                     }
                 }
                 }
-            }
 
             if (selectedAddress == null) FloatingActionButton(
                 onClick = {

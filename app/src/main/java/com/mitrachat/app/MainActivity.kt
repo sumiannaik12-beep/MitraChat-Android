@@ -40,7 +40,8 @@ private val Canvas = Color(0xFFF7F9FC)
 private data class SmsItem(
     val address: String,
     val body: String,
-    val date: Long
+    val date: Long,
+    val type: Int
 )
 
 class MainActivity : ComponentActivity() {
@@ -88,7 +89,7 @@ private fun smsRoleDiagnostic(context: Context): String {
 private fun loadSms(context: Context): List<SmsItem> {
     if (!isDefaultSmsApp(context)) return emptyList()
     val result = mutableListOf<SmsItem>()
-    val projection = arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE)
+    val projection = arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE)
     context.contentResolver.query(
         Telephony.Sms.CONTENT_URI,
         projection,
@@ -99,12 +100,14 @@ private fun loadSms(context: Context): List<SmsItem> {
         val addressIndex = cursor.getColumnIndex(Telephony.Sms.ADDRESS)
         val bodyIndex = cursor.getColumnIndex(Telephony.Sms.BODY)
         val dateIndex = cursor.getColumnIndex(Telephony.Sms.DATE)
+        val typeIndex = cursor.getColumnIndex(Telephony.Sms.TYPE)
         while (cursor.moveToNext()) {
             result.add(
                 SmsItem(
                     address = if (addressIndex >= 0) cursor.getString(addressIndex).orEmpty() else "Unknown",
                     body = if (bodyIndex >= 0) cursor.getString(bodyIndex).orEmpty() else "",
-                    date = if (dateIndex >= 0) cursor.getLong(dateIndex) else 0L
+                    date = if (dateIndex >= 0) cursor.getLong(dateIndex) else 0L,
+                    type = if (typeIndex >= 0) cursor.getInt(typeIndex) else Telephony.Sms.MESSAGE_TYPE_INBOX
                 )
             )
         }
@@ -115,6 +118,9 @@ private fun loadSms(context: Context): List<SmsItem> {
 @Composable
 private fun MitraChatHome(activity: MainActivity) {
     var search by remember { mutableStateOf("") }
+    var selectedAddress by remember { mutableStateOf<String?>(null) }
+    var replyText by remember { mutableStateOf("") }
+    var replyStatus by remember { mutableStateOf("") }
     var isDefault by remember { mutableStateOf(isDefaultSmsApp(activity)) }
     val resumeTick = activity.resumeTick
     var smsItems by remember { mutableStateOf(emptyList<SmsItem>()) }
@@ -206,11 +212,19 @@ private fun MitraChatHome(activity: MainActivity) {
                     modifier = Modifier.fillMaxWidth().padding(start = 22.dp, end = 18.dp, top = 24.dp, bottom = 14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("MitraChat", color = Ink, fontSize = 29.sp, fontWeight = FontWeight.SemiBold)
-                        Text(if (isDefault) "SMS inbox" else "Messages", color = Muted, fontSize = 14.sp)
+                    if (selectedAddress != null) {
+                        Text("‹", color = Ink, fontSize = 34.sp, modifier = Modifier.clickable { selectedAddress = null; replyText = "" }.padding(end = 12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(selectedAddress ?: "", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                            Text("SMS conversation", color = Muted, fontSize = 13.sp)
+                        }
+                    } else {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("MitraChat", color = Ink, fontSize = 29.sp, fontWeight = FontWeight.SemiBold)
+                            Text(if (isDefault) "SMS inbox" else "Messages", color = Muted, fontSize = 14.sp)
+                        }
+                        Text("⋮", color = Ink, fontSize = 27.sp, modifier = Modifier.padding(horizontal = 8.dp))
                     }
-                    Text("⋮", color = Ink, fontSize = 27.sp, modifier = Modifier.padding(horizontal = 8.dp))
                 }
 
                 if (!isDefault) {
@@ -247,7 +261,7 @@ private fun MitraChatHome(activity: MainActivity) {
                     }
                 }
 
-                TextField(
+                if (selectedAddress == null) TextField(
                     value = search,
                     onValueChange = { search = it },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -263,31 +277,60 @@ private fun MitraChatHome(activity: MainActivity) {
                     )
                 )
 
-                Text(
-                    if (isDefault) "SMS messages" else "Ready to set up",
-                    color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(start = 22.dp, top = 18.dp, bottom = 10.dp)
-                )
-
-                Text(inboxStatus, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp))
-
-                val visibleItems = smsItems.filter {
-                    it.address.contains(search, ignoreCase = true) ||
-                        it.body.contains(search, ignoreCase = true)
-                }
-
-                if (isDefault && visibleItems.isEmpty()) {
-                    Text("No SMS messages yet.", color = Muted, modifier = Modifier.padding(22.dp))
-                } else if (isDefault) {
-                    LazyColumn(modifier = Modifier.fillMaxSize()) {
-                        items(visibleItems) { sms ->
-                            SmsRow(sms)
+                if (selectedAddress == null) {
+                    Text(if (isDefault) "SMS messages" else "Ready to set up", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 22.dp, top = 18.dp, bottom = 10.dp))
+                    Text(inboxStatus, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp))
+                    val visibleItems = smsItems.filter { it.address.contains(search, ignoreCase = true) || it.body.contains(search, ignoreCase = true) }
+                    if (isDefault && visibleItems.isEmpty()) {
+                        Text("No SMS messages yet.", color = Muted, modifier = Modifier.padding(22.dp))
+                    } else if (isDefault) {
+                        LazyColumn(modifier = Modifier.fillMaxSize()) {
+                            items(visibleItems) { sms -> SmsRow(sms) { selectedAddress = sms.address; replyStatus = "" } }
                         }
                     }
+                } else {
+                    val threadItems = smsItems.filter { it.address == selectedAddress }.sortedBy { it.date }
+                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)) {
+                        items(threadItems) { sms ->
+                            val outgoing = sms.type == Telephony.Sms.MESSAGE_TYPE_SENT || sms.type == Telephony.Sms.MESSAGE_TYPE_QUEUED || sms.type == Telephony.Sms.MESSAGE_TYPE_OUTBOX
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = if (outgoing) Arrangement.End else Arrangement.Start) {
+                                Surface(color = if (outgoing) Color(0xFFD8F2E3) else Color.White, shape = RoundedCornerShape(18.dp), modifier = Modifier.widthIn(max = 290.dp).padding(vertical = 4.dp)) {
+                                    Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                                        Text(sms.body, color = Ink, fontSize = 15.sp)
+                                        Text(java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault()).format(java.util.Date(sms.date)), color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.End))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (replyStatus.isNotBlank()) Text(replyStatus, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp))
+                    Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(value = replyText, onValueChange = { replyText = it }, modifier = Modifier.weight(1f), placeholder = { Text("Text message") }, shape = RoundedCornerShape(24.dp), maxLines = 4)
+                        Spacer(Modifier.width(8.dp))
+                        Button(onClick = {
+                            val text = replyText.trim()
+                            val number = selectedAddress.orEmpty()
+                            if (text.isNotBlank() && number.isNotBlank()) {
+                                try {
+                                    val values = ContentValues().apply {
+                                        put(Telephony.Sms.ADDRESS, number); put(Telephony.Sms.BODY, text)
+                                        put(Telephony.Sms.DATE, System.currentTimeMillis()); put(Telephony.Sms.READ, 1)
+                                        put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_QUEUED)
+                                    }
+                                    val uri = activity.contentResolver.insert(Telephony.Sms.Outbox.CONTENT_URI, values)
+                                    SmsManager.getDefault().sendTextMessage(number, null, text, null, null)
+                                    uri?.let { val sent = ContentValues().apply { put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT) }; activity.contentResolver.update(it, sent, null, null) }
+                                    replyText = ""; replyStatus = ""
+                                    scope.launch { smsItems = withContext(Dispatchers.IO) { loadSms(activity) } }
+                                } catch (error: Exception) { replyStatus = "SMS send nahi hua. SIM/network check karo." }
+                            }
+                        }, enabled = replyText.isNotBlank()) { Text("Send") }
+                    }
+                }
                 }
             }
 
-            FloatingActionButton(
+            if (selectedAddress == null) FloatingActionButton(
                 onClick = {
                     if (isDefault) {
                         phoneNumber = ""
@@ -371,9 +414,9 @@ private fun MitraChatHome(activity: MainActivity) {
 }
 
 @Composable
-private fun SmsRow(sms: SmsItem) {
+private fun SmsRow(sms: SmsItem, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable { }.padding(horizontal = 18.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(

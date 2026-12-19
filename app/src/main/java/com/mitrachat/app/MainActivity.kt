@@ -318,9 +318,12 @@ private fun MitraChatHome(activity: MainActivity) {
                             Text(selectedAddress.orEmpty(), color = Muted, fontSize = 13.sp)
                         }
                     } else {
+                        if (showContacts) {
+                            Text("‹", color = Ink, fontSize = 34.sp, modifier = Modifier.clickable { showContacts = false; search = "" }.padding(end = 12.dp))
+                        }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("MitraChat", color = Ink, fontSize = 29.sp, fontWeight = FontWeight.SemiBold)
-                            Text(if (isDefault) "SMS inbox • ${smsItems.count { it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && !it.read }} unread" else "Messages", color = Muted, fontSize = 14.sp)
+                            Text(if (showContacts) "Contacts" else "MitraChat", color = Ink, fontSize = 29.sp, fontWeight = FontWeight.SemiBold)
+                            Text(if (showContacts) "${allContacts.size} saved contacts" else if (isDefault) "SMS inbox • ${smsItems.count { it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && !it.read }} unread" else "Messages", color = Muted, fontSize = 14.sp)
                         }
                         Text("⋮", color = Ink, fontSize = 27.sp, modifier = Modifier.padding(horizontal = 8.dp))
                     }

@@ -8,6 +8,7 @@ import android.net.Uri
 import android.provider.ContactsContract
 import android.os.Build
 import android.os.Bundle
+import android.telephony.PhoneNumberUtils
 import android.telephony.SmsManager
 import android.provider.Telephony
 import androidx.activity.ComponentActivity
@@ -459,7 +460,7 @@ private fun MitraChatHome(activity: MainActivity) {
                         }
                     }
                 } else {
-                    val threadItems = smsItems.filter { it.address == selectedAddress }.sortedBy { it.date }
+                    val threadItems = smsItems.filter { sms -> PhoneNumberUtils.compare(sms.address, selectedAddress.orEmpty()) }.sortedBy { it.date }
                     LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)) {
                         items(threadItems) { sms ->
                             val outgoing = sms.type == Telephony.Sms.MESSAGE_TYPE_SENT || sms.type == Telephony.Sms.MESSAGE_TYPE_QUEUED || sms.type == Telephony.Sms.MESSAGE_TYPE_OUTBOX

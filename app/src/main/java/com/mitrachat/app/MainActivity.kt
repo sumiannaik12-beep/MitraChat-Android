@@ -92,13 +92,25 @@ private fun MitraChatHome(activity: MainActivity) {
     var search by remember { mutableStateOf("") }
     var isDefault by remember { mutableStateOf(isDefaultSmsApp(activity)) }
     var smsItems by remember { mutableStateOf(emptyList<SmsItem>()) }
+    var inboxStatus by remember { mutableStateOf("Checking SMS access...") }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(isDefault) {
-        if (isDefault) {
-            smsItems = withContext(Dispatchers.IO) { loadSms(activity) }
-        } else {
+        if (!isDefault) {
             smsItems = emptyList()
+            inboxStatus = "MitraChat is not the active default SMS app."
+        } else if (activity.checkSelfPermission(android.Manifest.permission.READ_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            smsItems = emptyList()
+            inboxStatus = "READ_SMS permission is not granted. Open Settings > Apps > MitraChat > Permissions."
+        } else {
+            try {
+                val loaded = withContext(Dispatchers.IO) { loadSms(activity) }
+                smsItems = loaded
+                inboxStatus = "SMS access OK • ${loaded.size} messages found"
+            } catch (error: Exception) {
+                smsItems = emptyList()
+                inboxStatus = "Could not read SMS: ${error.javaClass.simpleName}: ${error.message ?: "unknown error"}"
+            }
         }
     }
     var showCompose by remember { mutableStateOf(false) }
@@ -178,6 +190,8 @@ private fun MitraChatHome(activity: MainActivity) {
                     color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(start = 22.dp, top = 18.dp, bottom = 10.dp)
                 )
+
+                Text(inboxStatus, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp))
 
                 val visibleItems = smsItems.filter {
                     it.address.contains(search, ignoreCase = true) ||

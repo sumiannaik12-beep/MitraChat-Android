@@ -148,6 +148,7 @@ private fun loadSms(context: Context): List<SmsItem> {
 @Composable
 private fun MitraChatHome(activity: MainActivity) {
     var search by remember { mutableStateOf("") }
+    var showUnreadOnly by remember { mutableStateOf(false) }
     var selectedAddress by remember { mutableStateOf<String?>(null) }
     var replyText by remember { mutableStateOf("") }
     var replyStatus by remember { mutableStateOf("") }
@@ -338,28 +339,45 @@ private fun MitraChatHome(activity: MainActivity) {
                     }
                 }
 
-                if (selectedAddress == null) TextField(
-                    value = search,
-                    onValueChange = { search = it },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    singleLine = true,
-                    placeholder = { Text("Search conversations") },
-                    leadingIcon = { Text("⌕", fontSize = 23.sp, color = Muted) },
-                    shape = RoundedCornerShape(28.dp),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color(0xFFE9EEF3),
-                        unfocusedContainerColor = Color(0xFFE9EEF3),
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent
-                    )
-                )
+                if (selectedAddress == null) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        TextField(
+                            value = search,
+                            onValueChange = { search = it },
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            singleLine = true,
+                            placeholder = { Text("Search messages or numbers") },
+                            leadingIcon = { Text("⌕", fontSize = 23.sp, color = Muted) },
+                            shape = RoundedCornerShape(28.dp),
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Color(0xFFE9EEF3),
+                                unfocusedContainerColor = Color(0xFFE9EEF3),
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent
+                            )
+                        )
+                        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            FilterChip(
+                                selected = !showUnreadOnly,
+                                onClick = { showUnreadOnly = false },
+                                label = { Text("All") }
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            FilterChip(
+                                selected = showUnreadOnly,
+                                onClick = { showUnreadOnly = true },
+                                label = { Text("Unread") }
+                            )
+                        }
+                    }
+                }
 
                 if (selectedAddress == null) {
                     Text(if (isDefault) "SMS messages" else "Ready to set up", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 22.dp, top = 18.dp, bottom = 10.dp))
                     Text(inboxStatus, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp))
-                    val visibleItems = smsItems.filter { it.address.contains(search, ignoreCase = true) || it.body.contains(search, ignoreCase = true) }
+                    val visibleItems = smsItems.filter { (!showUnreadOnly || (it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && !it.read)) && (it.address.contains(search, ignoreCase = true) || it.body.contains(search, ignoreCase = true) || (contactNames[it.address]?.contains(search, ignoreCase = true) == true)) }
                     if (isDefault && visibleItems.isEmpty()) {
-                        Text("No SMS messages yet.", color = Muted, modifier = Modifier.padding(22.dp))
+                        Text(if (showUnreadOnly) "No unread SMS found." else "No matching SMS found.", color = Muted, modifier = Modifier.padding(22.dp))
                     } else if (isDefault) {
                         LazyColumn(modifier = Modifier.fillMaxSize()) {
                             items(visibleItems) { sms -> SmsRow(sms, contactNames[sms.address]) {

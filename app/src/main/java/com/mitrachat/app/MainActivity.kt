@@ -12,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -43,6 +44,14 @@ private data class SmsItem(
 )
 
 class MainActivity : ComponentActivity() {
+    var resumeTick by mutableIntStateOf(0)
+        private set
+
+    override fun onResume() {
+        super.onResume()
+        resumeTick++
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -91,6 +100,7 @@ private fun loadSms(context: Context): List<SmsItem> {
 private fun MitraChatHome(activity: MainActivity) {
     var search by remember { mutableStateOf("") }
     var isDefault by remember { mutableStateOf(isDefaultSmsApp(activity)) }
+    val resumeTick = activity.resumeTick
     var smsItems by remember { mutableStateOf(emptyList<SmsItem>()) }
     var inboxStatus by remember { mutableStateOf("Checking SMS access...") }
     var permissionRefresh by remember { mutableIntStateOf(0) }
@@ -114,6 +124,11 @@ private fun MitraChatHome(activity: MainActivity) {
     }
     val hasSmsPermissions = requiredSmsPermissions.all { permission ->
         activity.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
+
+    LaunchedEffect(resumeTick) {
+        isDefault = isDefaultSmsApp(activity)
+        permissionRefresh++
     }
 
     LaunchedEffect(isDefault) {

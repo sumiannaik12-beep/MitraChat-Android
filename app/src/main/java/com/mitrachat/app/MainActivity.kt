@@ -21,6 +21,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -313,10 +314,16 @@ private fun MitraChatHome(activity: MainActivity) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (selectedAddress != null) {
-                        Text("‹", color = Ink, fontSize = 34.sp, modifier = Modifier.clickable { selectedAddress = null; replyText = ""; showContacts = false }.padding(end = 12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(contactNames[selectedAddress] ?: selectedAddress.orEmpty(), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                            Text(selectedAddress.orEmpty(), color = Muted, fontSize = 13.sp)
+                        Text("‹", color = Ink, fontSize = 34.sp, modifier = Modifier.clickable { selectedAddress = null; replyText = ""; showContacts = false }.padding(end = 8.dp))
+                        Box(
+                            modifier = Modifier.size(44.dp).background(Color(0xFFDCE8EF), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text((contactNames[selectedAddress] ?: selectedAddress.orEmpty()).take(1).uppercase(), color = Brand, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(contactNames[selectedAddress] ?: selectedAddress.orEmpty(), color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                            Text("SMS • ${selectedAddress.orEmpty()}", color = Muted, fontSize = 12.sp)
                         }
                     } else {
                         if (showContacts) {
@@ -461,14 +468,39 @@ private fun MitraChatHome(activity: MainActivity) {
                     }
                 } else {
                     val threadItems = smsItems.filter { sms -> PhoneNumberUtils.compare(sms.address, selectedAddress.orEmpty()) }.sortedBy { it.date }
-                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)) {
-                        items(threadItems) { sms ->
+                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().background(Color(0xFFF1F4F8)).padding(horizontal = 12.dp)) {
+                        itemsIndexed(threadItems) { index, sms ->
                             val outgoing = sms.type == Telephony.Sms.MESSAGE_TYPE_SENT || sms.type == Telephony.Sms.MESSAGE_TYPE_QUEUED || sms.type == Telephony.Sms.MESSAGE_TYPE_OUTBOX
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = if (outgoing) Arrangement.End else Arrangement.Start) {
-                                Surface(color = if (outgoing) Color(0xFFD8F2E3) else Color.White, shape = RoundedCornerShape(18.dp), modifier = Modifier.widthIn(max = 290.dp).padding(vertical = 4.dp)) {
-                                    Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                            val dateFormat = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.getDefault())
+                            val dayFormat = java.text.SimpleDateFormat("EEE, dd MMM", java.util.Locale.getDefault())
+                            val showDay = index == 0 || dateFormat.format(java.util.Date(threadItems[index - 1].date)) != dateFormat.format(java.util.Date(sms.date))
+                            if (showDay) {
+                                Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp), horizontalArrangement = Arrangement.Center) {
+                                    Surface(color = Color(0xFFE1E7EE), shape = RoundedCornerShape(16.dp)) {
+                                        Text(dayFormat.format(java.util.Date(sms.date)), color = Muted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp))
+                                    }
+                                }
+                            }
+                            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = if (outgoing) Arrangement.End else Arrangement.Start) {
+                                Surface(
+                                    color = if (outgoing) Color(0xFFD5F3DF) else Color.White,
+                                    shape = RoundedCornerShape(
+                                        topStart = 18.dp, topEnd = 18.dp,
+                                        bottomStart = if (outgoing) 18.dp else 5.dp,
+                                        bottomEnd = if (outgoing) 5.dp else 18.dp
+                                    ),
+                                    shadowElevation = 1.dp,
+                                    modifier = Modifier.widthIn(max = 300.dp)
+                                ) {
+                                    Column(Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) {
                                         Text(sms.body, color = Ink, fontSize = 15.sp)
-                                        Text(java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault()).format(java.util.Date(sms.date)), color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.End))
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End, modifier = Modifier.align(Alignment.End)) {
+                                            Text(java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault()).format(java.util.Date(sms.date)), color = Muted, fontSize = 10.sp)
+                                            if (outgoing) {
+                                                Spacer(Modifier.width(5.dp))
+                                                Text(if (sms.type == Telephony.Sms.MESSAGE_TYPE_SENT) "✓ Sent" else "◷ Sending", color = Muted, fontSize = 10.sp)
+                                            }
+                                        }
                                     }
                                 }
                             }

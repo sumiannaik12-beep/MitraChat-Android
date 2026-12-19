@@ -179,6 +179,8 @@ private fun MitraChatHome(activity: MainActivity) {
     var search by remember { mutableStateOf("") }
     var showUnreadOnly by remember { mutableStateOf(false) }
     var showContacts by remember { mutableStateOf(false) }
+    var showActions by remember { mutableStateOf(false) }
+    var showDefaultPrompt by remember { mutableStateOf(!isDefaultSmsApp(activity)) }
     var allContacts by remember { mutableStateOf(emptyList<ContactItem>()) }
     var selectedAddress by remember { mutableStateOf<String?>(null) }
     var replyText by remember { mutableStateOf("") }
@@ -246,6 +248,7 @@ private fun MitraChatHome(activity: MainActivity) {
 
     LaunchedEffect(resumeTick) {
         isDefault = isDefaultSmsApp(activity)
+        if (!isDefault) showDefaultPrompt = true
         inboxStatus = smsRoleDiagnostic(activity)
         permissionRefresh++
     }
@@ -320,44 +323,6 @@ private fun MitraChatHome(activity: MainActivity) {
                             Text(if (isDefault) "SMS inbox • ${smsItems.count { it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && !it.read }} unread" else "Messages", color = Muted, fontSize = 14.sp)
                         }
                         Text("⋮", color = Ink, fontSize = 27.sp, modifier = Modifier.padding(horizontal = 8.dp))
-                    }
-                }
-
-                if (selectedAddress == null) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        FilterChip(
-                            selected = !showContacts,
-                            onClick = { showContacts = false },
-                            label = { Text("Messages") }
-                        )
-                        FilterChip(
-                            selected = showContacts,
-                            onClick = {
-                                showContacts = true
-                                if (!contactsGranted) contactsPermissionLauncher.launch(android.Manifest.permission.READ_CONTACTS)
-                            },
-                            label = { Text("Contacts") }
-                        )
-                    }
-                }
-
-                if (!isDefault) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFE7F0F5))
-                    ) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text("Set MitraChat as your default SMS app", fontWeight = FontWeight.SemiBold, color = Ink)
-                            Spacer(Modifier.height(6.dp))
-                            Text("This is needed to read and send SMS from your SIM.", color = Muted, fontSize = 13.sp)
-                            Spacer(Modifier.height(10.dp))
-                            Button(onClick = { requestSmsRole() }) {
-                                Text("Set as default SMS app")
-                            }
-                        }
                     }
                 }
 
@@ -532,16 +497,7 @@ private fun MitraChatHome(activity: MainActivity) {
                 }
 
             if (selectedAddress == null) FloatingActionButton(
-                onClick = {
-                    if (isDefault) {
-                        phoneNumber = ""
-                        message = ""
-                        status = ""
-                        showCompose = true
-                    } else {
-                        requestSmsRole()
-                    }
-                },
+                onClick = { showActions = true },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(22.dp),
                 containerColor = Brand,
                 contentColor = Color.White
@@ -549,6 +505,51 @@ private fun MitraChatHome(activity: MainActivity) {
                 Text("+", fontSize = 30.sp, fontWeight = FontWeight.Light)
             }
         }
+    }
+
+    if (showDefaultPrompt && !isDefault) {
+        AlertDialog(
+            onDismissRequest = { showDefaultPrompt = false },
+            title = { Text("Set MitraChat as default SMS app?") },
+            text = { Text("MitraChat ko SMS padhne aur SIM se SMS bhejne ke liye default SMS app banana zaroori hai.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDefaultPrompt = false
+                    requestSmsRole()
+                }) { Text("Set as default") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDefaultPrompt = false }) { Text("Not now") }
+            }
+        )
+    }
+
+    if (showActions) {
+        AlertDialog(
+            onDismissRequest = { showActions = false },
+            title = { Text("Create new") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = {
+                        showActions = false
+                        showContacts = true
+                        if (!contactsGranted) contactsPermissionLauncher.launch(android.Manifest.permission.READ_CONTACTS)
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Contacts") }
+                    TextButton(onClick = {
+                        showActions = false
+                        showContacts = false
+                        search = ""
+                        phoneNumber = ""
+                        message = ""
+                        status = ""
+                        if (isDefault) showCompose = true else showDefaultPrompt = true
+                    }, modifier = Modifier.fillMaxWidth()) { Text("New SMS") }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showActions = false }) { Text("Close") }
+            }
+        )
     }
 
     if (showCompose) {

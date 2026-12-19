@@ -1,6 +1,8 @@
 package com.mitrachat.app
 
+import android.app.PendingIntent
 import android.app.role.RoleManager
+import android.content.BroadcastReceiver
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -50,6 +52,33 @@ private data class SmsItem(
 )
 
 private data class ContactItem(val name: String, val number: String)
+
+private fun sendSmsWithStatus(context: Context, number: String, message: String, messageUri: Uri?) {
+    val sentIntent = Intent(context, SmsSentReceiver::class.java).apply {
+        action = "com.mitrachat.app.SMS_SENT"
+        data = messageUri
+    }
+    val sentPendingIntent = PendingIntent.getBroadcast(
+        context,
+        (System.currentTimeMillis() % Int.MAX_VALUE).toInt(),
+        sentIntent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    SmsManager.getDefault().sendTextMessage(number, null, message, sentPendingIntent, null)
+}
+
+class SmsSentReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val messageUri = intent.data ?: return
+        val newType = if (resultCode == android.app.Activity.RESULT_OK) {
+            Telephony.Sms.MESSAGE_TYPE_SENT
+        } else {
+            Telephony.Sms.MESSAGE_TYPE_FAILED
+        }
+        val values = ContentValues().apply { put(Telephony.Sms.TYPE, newType) }
+        context.contentResolver.update(messageUri, values, null, null)
+    }
+}
 
 class MainActivity : ComponentActivity() {
     var resumeTick by mutableIntStateOf(0)
@@ -498,7 +527,15 @@ private fun MitraChatHome(activity: MainActivity) {
                                             Text(java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault()).format(java.util.Date(sms.date)), color = Muted, fontSize = 10.sp)
                                             if (outgoing) {
                                                 Spacer(Modifier.width(5.dp))
-                                                Text(if (sms.type == Telephony.Sms.MESSAGE_TYPE_SENT) "✓ Sent" else "◷ Sending", color = Muted, fontSize = 10.sp)
+                                                Text(
+                                                    when (sms.type) {
+                                                        Telephony.Sms.MESSAGE_TYPE_SENT -> "✓ Sent"
+                                                        Telephony.Sms.MESSAGE_TYPE_FAILED -> "✕ Failed"
+                                                        else -> "◷ Sending"
+                                                    },
+                                                    color = if (sms.type == Telephony.Sms.MESSAGE_TYPE_FAILED) Color(0xFFB3261E) else Muted,
+                                                    fontSize = 10.sp
+                                                )
                                             }
                                         }
                                     }
@@ -521,8 +558,7 @@ private fun MitraChatHome(activity: MainActivity) {
                                         put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_QUEUED)
                                     }
                                     val uri = activity.contentResolver.insert(Telephony.Sms.Outbox.CONTENT_URI, values)
-                                    SmsManager.getDefault().sendTextMessage(number, null, text, null, null)
-                                    uri?.let { val sent = ContentValues().apply { put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT) }; activity.contentResolver.update(it, sent, null, null) }
+                                    sendSmsWithStatus(activity, number, text, uri)
                                     replyText = ""; replyStatus = ""
                                     scope.launch { smsItems = withContext(Dispatchers.IO) { loadSms(activity) } }
                                 } catch (error: Exception) { replyStatus = "SMS send nahi hua. SIM/network check karo." }
@@ -627,13 +663,7 @@ private fun MitraChatHome(activity: MainActivity) {
                                 put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_QUEUED)
                             }
                             val uri = activity.contentResolver.insert(Telephony.Sms.Outbox.CONTENT_URI, values)
-                            SmsManager.getDefault().sendTextMessage(number, null, text, null, null)
-                            uri?.let {
-                                val sent = ContentValues().apply {
-                                    put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT)
-                                }
-                                activity.contentResolver.update(it, sent, null, null)
-                            }
+                            sendSmsWithStatus(activity, number, text, uri)
                             scope.launch {
                                 smsItems = withContext(Dispatchers.IO) { loadSms(activity) }
                             }

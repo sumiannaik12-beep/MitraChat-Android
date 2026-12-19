@@ -93,15 +93,42 @@ private fun MitraChatHome(activity: MainActivity) {
     var isDefault by remember { mutableStateOf(isDefaultSmsApp(activity)) }
     var smsItems by remember { mutableStateOf(emptyList<SmsItem>()) }
     var inboxStatus by remember { mutableStateOf("Checking SMS access...") }
+    var permissionRefresh by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
 
+    val requiredSmsPermissions = arrayOf(
+        android.Manifest.permission.READ_SMS,
+        android.Manifest.permission.SEND_SMS,
+        android.Manifest.permission.RECEIVE_SMS
+    )
+    val smsPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        val denied = results.filterValues { granted -> !granted }.keys
+        inboxStatus = if (denied.isEmpty()) {
+            "SMS permissions granted. Loading inbox..."
+        } else {
+            "Permission denied: ${denied.joinToString { it.substringAfterLast(".") }}. Allow them in App settings."
+        }
+        permissionRefresh++
+    }
+    val hasSmsPermissions = requiredSmsPermissions.all { permission ->
+        activity.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
+
     LaunchedEffect(isDefault) {
+        if (isDefault && !hasSmsPermissions) {
+            smsPermissionLauncher.launch(requiredSmsPermissions)
+        }
+    }
+
+    LaunchedEffect(isDefault, permissionRefresh) {
         if (!isDefault) {
             smsItems = emptyList()
             inboxStatus = "MitraChat is not the active default SMS app."
-        } else if (activity.checkSelfPermission(android.Manifest.permission.READ_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        } else if (!hasSmsPermissions) {
             smsItems = emptyList()
-            inboxStatus = "READ_SMS permission is not granted. Open Settings > Apps > MitraChat > Permissions."
+            inboxStatus = "SMS permissions are needed. Tap Grant SMS permissions."
         } else {
             try {
                 val loaded = withContext(Dispatchers.IO) { loadSms(activity) }
@@ -164,6 +191,23 @@ private fun MitraChatHome(activity: MainActivity) {
                             Spacer(Modifier.height(10.dp))
                             Button(onClick = { requestSmsRole() }) {
                                 Text("Set as default SMS app")
+                            }
+                        }
+                    }
+                }
+
+                if (isDefault && !hasSmsPermissions) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFE7F0F5))
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text("MitraChat needs SMS permissions", fontWeight = FontWeight.SemiBold, color = Ink)
+                            Spacer(Modifier.height(6.dp))
+                            Text("Allow SMS access to read your inbox, receive messages and send SMS using your SIM.", color = Muted, fontSize = 13.sp)
+                            Spacer(Modifier.height(10.dp))
+                            Button(onClick = { smsPermissionLauncher.launch(requiredSmsPermissions) }) {
+                                Text("Grant SMS permissions")
                             }
                         }
                     }

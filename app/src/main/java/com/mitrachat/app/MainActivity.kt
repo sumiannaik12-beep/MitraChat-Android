@@ -1264,7 +1264,7 @@ private fun MitraChatHome(activity: MainActivity) {
                 TextButton(
                     enabled = !internetAuthBusy,
                     onClick = {
-                        val webClientId = activity.getString(R.string.server_client_id)
+                        val webClientId = "PASTE_WEB_CLIENT_ID_FROM_FIREBASE"
                         if (webClientId.startsWith("PASTE_") || webClientId.isBlank()) {
                             internetAuthStatus = "Firebase ka Web client ID abhi add nahi hua. Setup complete karke dobara try karo."
                         } else {

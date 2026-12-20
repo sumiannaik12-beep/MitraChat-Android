@@ -262,6 +262,7 @@ private fun MitraChatHome(activity: MainActivity) {
     var showUnreadOnly by remember { mutableStateOf(false) }
     var showContacts by remember { mutableStateOf(false) }
     var showActions by remember { mutableStateOf(false) }
+    var darkGlass by remember { mutableStateOf(false) }
     var showDefaultPrompt by remember { mutableStateOf(!isDefaultSmsApp(activity)) }
     var allContacts by remember { mutableStateOf(emptyList<ContactItem>()) }
     var selectedAddress by remember { mutableStateOf<String?>(null) }
@@ -391,7 +392,7 @@ private fun MitraChatHome(activity: MainActivity) {
         Box(
             modifier = Modifier.fillMaxSize().background(
                 Brush.linearGradient(
-                    colors = listOf(Color(0xFFEAF3FF), Color(0xFFF7F1FF), Color(0xFFE8F7F7))
+                    colors = if (darkGlass) listOf(Color(0xFF080D18), Color(0xFF111A2B), Color(0xFF101522)) else listOf(Color(0xFFEAF3FF), Color(0xFFF7F1FF), Color(0xFFE8F7F7))
                 )
             )
         ) {
@@ -399,7 +400,7 @@ private fun MitraChatHome(activity: MainActivity) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 18.dp, bottom = 12.dp)
                         .background(
-                            Brush.linearGradient(listOf(Color.White.copy(alpha = 0.78f), Color(0xFFE3EEFF).copy(alpha = 0.38f), Color.White.copy(alpha = 0.58f))),
+                            Brush.linearGradient(if (darkGlass) listOf(Color(0xFF26364F).copy(alpha = 0.82f), Color(0xFF18243A).copy(alpha = 0.70f), Color(0xFF344968).copy(alpha = 0.52f)) else listOf(Color.White.copy(alpha = 0.78f), Color(0xFFE3EEFF).copy(alpha = 0.38f), Color.White.copy(alpha = 0.58f))),
                             RoundedCornerShape(28.dp)
                         )
                         .border(1.dp, GlassBorder, RoundedCornerShape(28.dp))
@@ -415,28 +416,28 @@ private fun MitraChatHome(activity: MainActivity) {
                             Text((contactNames[selectedAddress] ?: selectedAddress.orEmpty()).take(1).uppercase(), color = Brand, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                         }
                         Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(contactNames[selectedAddress] ?: selectedAddress.orEmpty(), color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                            Text("SMS • ${selectedAddress.orEmpty()}", color = Muted, fontSize = 12.sp)
+                            Text(contactNames[selectedAddress] ?: selectedAddress.orEmpty(), color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                            Text("SMS • ${selectedAddress.orEmpty()}", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 12.sp)
                         }
                     } else {
                         if (showContacts) {
                             Text("‹", color = Ink, fontSize = 34.sp, modifier = Modifier.clickable { showContacts = false; search = "" }.padding(end = 12.dp))
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(if (showContacts) "Contacts" else "MitraChat", color = Ink, fontSize = 29.sp, fontWeight = FontWeight.SemiBold)
-                            Text(if (showContacts) "${allContacts.size} saved contacts" else if (isDefault) "SMS inbox • ${smsItems.count { it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && !it.read }} unread" else "Messages", color = Muted, fontSize = 14.sp)
+                            Text(if (showContacts) "Contacts" else "MitraChat", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 29.sp, fontWeight = FontWeight.SemiBold)
+                            Text(if (showContacts) "${allContacts.size} saved contacts" else if (isDefault) "SMS inbox • ${smsItems.count { it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && !it.read }} unread" else "Messages", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 14.sp)
                         }
-                        Text("⋮", color = Ink, fontSize = 27.sp, modifier = Modifier.padding(horizontal = 8.dp))
+                        Text(if (darkGlass) "☀" else "☾", color = if (darkGlass) Color(0xFFFFD98A) else Ink, fontSize = 25.sp, modifier = Modifier.clickable { darkGlass = !darkGlass }.padding(horizontal = 8.dp, vertical = 4.dp))
                     }
                 }
 
                 if (isDefault && !contactsGranted) {
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFE7F0F5))
+                        colors = CardDefaults.cardColors(containerColor = if (darkGlass) Color(0xFF202D42) else Color(0xFFE7F0F5))
                     ) {
                         Column(Modifier.padding(16.dp)) {
-                            Text("Show saved contact names", fontWeight = FontWeight.SemiBold, color = Ink)
+                            Text("Show saved contact names", fontWeight = FontWeight.SemiBold, color = if (darkGlass) Color(0xFFF3F6FF) else Ink)
                             Spacer(Modifier.height(6.dp))
                             Text("Allow Contacts access so MitraChat can show names instead of phone numbers. SMS will still work if you skip this.", color = Muted, fontSize = 13.sp)
                             Spacer(Modifier.height(10.dp))
@@ -475,8 +476,8 @@ private fun MitraChatHome(activity: MainActivity) {
                             leadingIcon = { Text("⌕", fontSize = 23.sp, color = Muted) },
                             shape = RoundedCornerShape(28.dp),
                             colors = TextFieldDefaults.colors(
-                                focusedContainerColor = Color.White.copy(alpha = 0.64f),
-                                unfocusedContainerColor = Color.White.copy(alpha = 0.48f),
+                                focusedContainerColor = if (darkGlass) Color(0xFF26364F).copy(alpha = 0.88f) else Color.White.copy(alpha = 0.64f),
+                                unfocusedContainerColor = if (darkGlass) Color(0xFF1B2940).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.48f),
                                 focusedIndicatorColor = Color.Transparent,
                                 unfocusedIndicatorColor = Color.Transparent
                             )
@@ -504,7 +505,7 @@ private fun MitraChatHome(activity: MainActivity) {
                             it.name.contains(search, ignoreCase = true) || it.number.contains(search, ignoreCase = true)
                         }
                         if (!contactsGranted) {
-                            Text("Contacts permission allow karo, phir saved contacts yahan dikhenge.", color = Muted, modifier = Modifier.padding(22.dp))
+                            Text("Contacts permission allow karo, phir saved contacts yahan dikhenge.", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, modifier = Modifier.padding(22.dp))
                         } else if (visibleContacts.isEmpty()) {
                             Text(if (search.isBlank()) "No saved contacts found." else "No matching contacts found.", color = Muted, modifier = Modifier.padding(22.dp))
                         } else {
@@ -534,13 +535,13 @@ private fun MitraChatHome(activity: MainActivity) {
                         }
                     } else {
                         Text(if (isDefault) "SMS messages" else "Ready to set up", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 22.dp, top = 18.dp, bottom = 10.dp))
-                        Text(inboxStatus, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp))
+                        Text(inboxStatus, color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp))
                         val visibleItems = smsItems.filter { (!showUnreadOnly || (it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && !it.read)) && (it.address.contains(search, ignoreCase = true) || it.body.contains(search, ignoreCase = true) || (contactNames[it.address]?.contains(search, ignoreCase = true) == true)) }
                         if (isDefault && visibleItems.isEmpty()) {
                             Text(if (showUnreadOnly) "No unread SMS found." else "No matching SMS found.", color = Muted, modifier = Modifier.padding(22.dp))
                         } else if (isDefault) {
                             LazyColumn(modifier = Modifier.fillMaxSize()) {
-                                items(visibleItems) { sms -> SmsRow(sms, contactNames[sms.address]) {
+                                items(visibleItems) { sms -> SmsRow(sms, contactNames[sms.address], darkGlass) {
                                     selectedAddress = sms.address
                                     replyStatus = ""
                                     scope.launch {
@@ -561,7 +562,7 @@ private fun MitraChatHome(activity: MainActivity) {
                     }
                 } else {
                     val threadItems = smsItems.filter { sms -> PhoneNumberUtils.compare(sms.address, selectedAddress.orEmpty()) }.sortedBy { it.date }
-                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().background(Color.White.copy(alpha = 0.20f), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).padding(horizontal = 12.dp)) {
+                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().background((if (darkGlass) Color(0xFF0E1727) else Color.White).copy(alpha = 0.20f), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).padding(horizontal = 12.dp)) {
                         itemsIndexed(threadItems) { index, sms ->
                             val outgoing = isOutgoingMessage(activity, sms)
                             val dateFormat = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.getDefault())
@@ -576,19 +577,19 @@ private fun MitraChatHome(activity: MainActivity) {
                             }
                             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = if (outgoing) Arrangement.End else Arrangement.Start) {
                                 Surface(
-                                    color = if (outgoing) GlassBlue else GlassSurface,
+                                    color = if (darkGlass) { if (outgoing) Color(0xFF244A70).copy(alpha = 0.76f) else Color(0xFF263247).copy(alpha = 0.76f) } else if (outgoing) GlassBlue else GlassSurface,
                                     shape = RoundedCornerShape(
                                         topStart = 18.dp, topEnd = 18.dp,
                                         bottomStart = if (outgoing) 18.dp else 5.dp,
                                         bottomEnd = if (outgoing) 5.dp else 18.dp
                                     ),
                                     shadowElevation = 5.dp,
-                                    modifier = Modifier.widthIn(max = 300.dp).border(1.dp, GlassBorder, RoundedCornerShape(18.dp))
+                                    modifier = Modifier.widthIn(max = 300.dp).border(1.dp, if (darkGlass) Color(0xFF9ABCE8).copy(alpha = 0.42f) else GlassBorder, RoundedCornerShape(18.dp))
                                 ) {
                                     Column(Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) {
-                                        Text(sms.body, color = Ink, fontSize = 15.sp)
+                                        Text(sms.body, color = if (darkGlass) Color(0xFFF1F5FC) else Ink, fontSize = 15.sp)
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End, modifier = Modifier.align(Alignment.End)) {
-                                            Text(java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault()).format(java.util.Date(sms.date)), color = Muted, fontSize = 10.sp)
+                                            Text(java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault()).format(java.util.Date(sms.date)), color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 10.sp)
                                             if (outgoing) {
                                                 Spacer(Modifier.width(5.dp))
                                                 Text(
@@ -755,27 +756,27 @@ private fun MitraChatHome(activity: MainActivity) {
 }
 
 @Composable
-private fun SmsRow(sms: SmsItem, displayName: String?, onClick: () -> Unit) {
+private fun SmsRow(sms: SmsItem, displayName: String?, darkGlass: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)
             .background(
-                Brush.linearGradient(listOf(Color.White.copy(alpha = 0.76f), Color(0xFFDCEBFA).copy(alpha = 0.34f), Color.White.copy(alpha = 0.58f))),
+                Brush.linearGradient(if (darkGlass) listOf(Color(0xFF293A54).copy(alpha = 0.88f), Color(0xFF18263B).copy(alpha = 0.76f), Color(0xFF344968).copy(alpha = 0.62f)) else listOf(Color.White.copy(alpha = 0.76f), Color(0xFFDCEBFA).copy(alpha = 0.34f), Color.White.copy(alpha = 0.58f))),
                 RoundedCornerShape(24.dp)
             )
-            .border(1.dp, GlassBorder, RoundedCornerShape(24.dp))
+            .border(1.dp, if (darkGlass) Color(0xFF9ABCE8).copy(alpha = 0.42f) else GlassBorder, RoundedCornerShape(24.dp))
             .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            modifier = Modifier.size(54.dp).background(Color(0xFFDCE8EF), CircleShape),
+            modifier = Modifier.size(54.dp).background(if (darkGlass) Color(0xFF344968) else Color(0xFFDCE8EF), CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Text((displayName ?: sms.address).take(1).uppercase(), color = Brand, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+            Text((displayName ?: sms.address).take(1).uppercase(), color = if (darkGlass) Color(0xFFB9D8FF) else Brand, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
         }
         Column(modifier = Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.Center) {
-            Text(displayName ?: sms.address, color = Ink, fontSize = 16.sp, fontWeight = if (!sms.read && sms.type == Telephony.Sms.MESSAGE_TYPE_INBOX) FontWeight.Bold else FontWeight.SemiBold)
+            Text(displayName ?: sms.address, color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 16.sp, fontWeight = if (!sms.read && sms.type == Telephony.Sms.MESSAGE_TYPE_INBOX) FontWeight.Bold else FontWeight.SemiBold)
             Spacer(modifier = Modifier.size(4.dp))
-            Text(sms.body, color = Muted, fontSize = 13.sp, fontWeight = if (!sms.read && sms.type == Telephony.Sms.MESSAGE_TYPE_INBOX) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+            Text(sms.body, color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 13.sp, fontWeight = if (!sms.read && sms.type == Telephony.Sms.MESSAGE_TYPE_INBOX) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
         }
     }
 }

@@ -14,11 +14,11 @@
       },
       "oauth_client": [
         {
-          "client_id": "774237610365-mm8olp5g1i1tb5ukpc7jgln3gjdsaedc.apps.googleusercontent.com",
+          "client_id": "774237610365-of7babbadhoguhas83f50og0232e7d93.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.mitrachat.app",
-            "certificate_hash": "b7e7b56c939f576a4f2d9dea7c0116e410912d92"
+            "certificate_hash": "12f0ed981ada874496f50d0204c9300f08c02360"
           }
         },
         {

@@ -44,9 +44,9 @@ private val Ink = Color(0xFF202124)
 private val Muted = Color(0xFF687078)
 private val Brand = Color(0xFF176B87)
 private val Canvas = Color(0xFFF4F7FF)
-private val GlassBorder = Color.White.copy(alpha = 0.72f)
-private val GlassSurface = Color.White.copy(alpha = 0.62f)
-private val GlassBlue = Color(0xFFB9DDF7).copy(alpha = 0.68f)
+private val GlassBorder = Color.White.copy(alpha = 0.88f)
+private val GlassSurface = Color.White.copy(alpha = 0.46f)
+private val GlassBlue = Color(0xFFB9DDF7).copy(alpha = 0.54f)
 
 private data class SmsItem(
     val id: Long,
@@ -398,7 +398,10 @@ private fun MitraChatHome(activity: MainActivity) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 18.dp, bottom = 12.dp)
-                        .background(GlassSurface, RoundedCornerShape(28.dp))
+                        .background(
+                            Brush.linearGradient(listOf(Color.White.copy(alpha = 0.78f), Color(0xFFE3EEFF).copy(alpha = 0.38f), Color.White.copy(alpha = 0.58f))),
+                            RoundedCornerShape(28.dp)
+                        )
                         .border(1.dp, GlassBorder, RoundedCornerShape(28.dp))
                         .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -755,7 +758,10 @@ private fun MitraChatHome(activity: MainActivity) {
 private fun SmsRow(sms: SmsItem, displayName: String?, onClick: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)
-            .background(GlassSurface, RoundedCornerShape(24.dp))
+            .background(
+                Brush.linearGradient(listOf(Color.White.copy(alpha = 0.76f), Color(0xFFDCEBFA).copy(alpha = 0.34f), Color.White.copy(alpha = 0.58f))),
+                RoundedCornerShape(24.dp)
+            )
             .border(1.dp, GlassBorder, RoundedCornerShape(24.dp))
             .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically

@@ -439,8 +439,10 @@ private fun MitraChatHome(activity: MainActivity) {
                             Text("‹", color = Ink, fontSize = 34.sp, modifier = Modifier.clickable { showContacts = false; search = "" }.padding(end = 12.dp))
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(if (showSettings) "Settings" else if (showContacts || selectedTab == "Contacts") "Contacts" else "MitraChat", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 29.sp, fontWeight = FontWeight.SemiBold)
-                            Text(if (showSettings) "Your preferences" else if (showContacts || selectedTab == "Contacts") "${allContacts.size} saved contacts" else "Your conversations, all in one place", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 14.sp)
+                            Text(if (showSettings) "Settings" else if (showContacts || selectedTab == "Contacts") "Contacts" else "MitraChat", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                            if (showSettings || showContacts || selectedTab == "Contacts" || FirebaseAuth.getInstance().currentUser == null) {
+                                Text(if (showSettings) "Your preferences" else if (showContacts || selectedTab == "Contacts") "${allContacts.size} saved contacts" else "Your conversations, all in one place", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 12.sp)
+                            }
                         }
                     }
                 }
@@ -515,19 +517,21 @@ private fun MitraChatHome(activity: MainActivity) {
                 if (selectedAddress == null && selectedTab == "Chats" && !showSettings) {
                     val accountSignedIn = FirebaseAuth.getInstance().currentUser != null
                     Column(Modifier.fillMaxSize()) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("All conversations", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                            Text(if (accountSignedIn) "Internet ready" else "Internet not signed in", color = if (accountSignedIn) Color(0xFF1B9B72) else Muted, fontSize = 11.sp)
+                        if (!accountSignedIn) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("All conversations", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                Text("Internet not signed in", color = Muted, fontSize = 11.sp)
+                            }
+                            Text(
+                                "SMS aur Internet chats ek hi list mein. Internet messaging setup agle step mein connect hogi.",
+                                color = if (darkGlass) Color(0xFFB7C4D9) else Muted,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)
+                            )
                         }
-                        Text(
-                            "SMS aur Internet chats ek hi list mein. Internet messaging abhi setup ke agle step mein connect hogi.",
-                            color = if (darkGlass) Color(0xFFB7C4D9) else Muted,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)
-                        )
                         val visibleItems = smsItems
                             .filter { (!showUnreadOnly || (it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && !it.read)) &&
                                 (it.address.contains(search, ignoreCase = true) || it.body.contains(search, ignoreCase = true) ||

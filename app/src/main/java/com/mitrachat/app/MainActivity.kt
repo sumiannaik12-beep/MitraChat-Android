@@ -1204,16 +1204,19 @@ private fun MitraChatHome(activity: MainActivity) {
                                     val participants = listOf(user.uid, ownerUid).sorted()
                                     val conversationId = participants.joinToString("_")
                                     val conversationRef = db.collection("conversations").document(conversationId)
+                                    val existingConversation = transaction.get(conversationRef)
                                     transaction.update(inviteRef, mapOf(
                                         "usedBy" to user.uid,
                                         "redeemedAt" to FieldValue.serverTimestamp()
                                     ))
-                                    transaction.set(conversationRef, mapOf(
-                                        "participants" to participants,
-                                        "createdAt" to FieldValue.serverTimestamp(),
-                                        "lastMessage" to "",
-                                        "lastMessageAt" to FieldValue.serverTimestamp()
-                                    ))
+                                    if (!existingConversation.exists()) {
+                                        transaction.set(conversationRef, mapOf(
+                                            "participants" to participants,
+                                            "createdAt" to FieldValue.serverTimestamp(),
+                                            "lastMessage" to "",
+                                            "lastMessageAt" to FieldValue.serverTimestamp()
+                                        ))
+                                    }
                                     conversationId
                                 }.addOnSuccessListener {
                                     inviteStatus = "Connected! Internet conversation ka secure link ban gaya hai."

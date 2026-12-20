@@ -1219,9 +1219,22 @@ private fun MitraChatHome(activity: MainActivity) {
                     }, modifier = Modifier.fillMaxWidth()) { Text("Contacts") }
                     TextButton(onClick = {
                         showActions = false
-                        showInternetAuth = true
-                        internetAuthStatus = ""
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Internet Chat") }
+                        val signedInUser = FirebaseAuth.getInstance().currentUser
+                        if (signedInUser == null) {
+                            showInternetAuth = true
+                            internetAuthStatus = ""
+                        } else {
+                            showInternetAuth = false
+                            showSettings = false
+                            showContacts = false
+                            selectedTab = "Chats"
+                            selectedAddress = null
+                            selectedInternetConversationId = null
+                            internetAuthStatus = "Google account already connected."
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (FirebaseAuth.getInstance().currentUser != null) "Internet Chat • Connected" else "Internet Chat")
+                    }
                     TextButton(onClick = {
                         showActions = false
                         showContacts = false

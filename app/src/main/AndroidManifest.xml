@@ -35,6 +35,9 @@
         <receiver
             android:name=".SmsSentReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".SmsDeliveryReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".SmsReceiver"

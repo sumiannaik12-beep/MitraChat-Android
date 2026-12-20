@@ -449,10 +449,6 @@ private fun MitraChatHome(activity: MainActivity) {
         }
     }
     var showInternetAuth by remember { mutableStateOf(false) }
-    var internetPhone by remember { mutableStateOf("") }
-    var otpCode by remember { mutableStateOf("") }
-    var phoneVerificationId by remember { mutableStateOf<String?>(null) }
-    var phoneResendToken by remember { mutableStateOf<com.google.firebase.auth.PhoneAuthProvider.ForceResendingToken?>(null) }
     var internetAuthStatus by remember { mutableStateOf("") }
     var internetAuthBusy by remember { mutableStateOf(false) }
     var showCompose by remember { mutableStateOf(false) }
@@ -466,6 +462,77 @@ private fun MitraChatHome(activity: MainActivity) {
         isDefault = isDefaultSmsApp(activity)
         inboxStatus = smsRoleDiagnostic(activity)
         permissionRefresh++
+    }
+
+    val googleSignInLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        try {
+            val account = com.google.android.gms.auth.api.signin.GoogleSignIn
+                .getSignedInAccountFromIntent(result.data)
+                .getResult(com.google.android.gms.common.api.ApiException::class.java)
+            val idToken = account.idToken
+            if (idToken.isNullOrBlank()) {
+                internetAuthStatus = "Google ID token nahi mila. Firebase Web client ID check karo."
+                internetAuthBusy = false
+            } else {
+                val credential = com.google.firebase.auth.GoogleAuthProvider.getCredential(idToken, null)
+                val auth = FirebaseAuth.getInstance()
+                val current = auth.currentUser
+                val signInTask = if (current != null &&
+                    current.providerData.none { it.providerId == "google.com" }) {
+                    current.linkWithCredential(credential)
+                } else {
+                    auth.signInWithCredential(credential)
+                }
+                signInTask.addOnCompleteListener { task ->
+                    if (!task.isSuccessful) {
+                        internetAuthStatus = task.exception?.localizedMessage ?: "Google login nahi hua."
+                        internetAuthBusy = false
+                    } else {
+                        val user = auth.currentUser
+                        if (user == null) {
+                            internetAuthStatus = "Google login session nahi mila."
+                            internetAuthBusy = false
+                        } else {
+                            val profileRef = FirebaseFirestore.getInstance()
+                                .collection("users").document(user.uid)
+                            profileRef.get().addOnSuccessListener { profile ->
+                                if (profile.exists()) {
+                                    internetAuthStatus = "Google account connected!"
+                                    internetAuthBusy = false
+                                    showInternetAuth = false
+                                } else {
+                                    val displayName = account.displayName
+                                        ?.takeIf { it.isNotBlank() }
+                                        ?: account.email?.substringBefore("@")
+                                        ?: "MitraChat user"
+                                    profileRef.set(mapOf(
+                                        "uid" to user.uid,
+                                        "name" to displayName,
+                                        "phone" to "",
+                                        "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+                                    )).addOnSuccessListener {
+                                        internetAuthStatus = "Welcome to MitraChat, $displayName!"
+                                        internetAuthBusy = false
+                                        showInternetAuth = false
+                                    }.addOnFailureListener { error ->
+                                        internetAuthStatus = error.localizedMessage ?: "Profile save nahi hua."
+                                        internetAuthBusy = false
+                                    }
+                                }
+                            }.addOnFailureListener { error ->
+                                internetAuthStatus = error.localizedMessage ?: "Profile check nahi ho paya."
+                                internetAuthBusy = false
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (error: Exception) {
+            internetAuthStatus = error.localizedMessage ?: "Google sign-in cancel ya fail ho gaya."
+            internetAuthBusy = false
+        }
     }
 
     fun requestSmsRole() {
@@ -1175,186 +1242,50 @@ private fun MitraChatHome(activity: MainActivity) {
     if (showInternetAuth) {
         AlertDialog(
             onDismissRequest = { if (!internetAuthBusy) showInternetAuth = false },
-            title = { Text("MitraChat • Phone verification") },
+            title = { Text("MitraChat • Google Sign-In") },
             text = {
-                Column(
-                    modifier = Modifier.heightIn(max = 420.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text("Apne mobile number par OTP lekar secure login karo.", fontSize = 13.sp, color = Muted)
-                    OutlinedTextField(
-                        value = internetPhone,
-                        onValueChange = {
-                            internetPhone = it.filter { ch -> ch.isDigit() || ch == '+' }.take(16)
-                            phoneVerificationId = null
-                            otpCode = ""
-                            phoneResendToken = null
-                        },
-                        label = { Text("Mobile number") },
-                        placeholder = { Text("+91 98765 43210") },
-                        singleLine = true,
-                        enabled = phoneVerificationId == null && !internetAuthBusy,
-                        modifier = Modifier.fillMaxWidth()
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Apne Google account se securely sign in karo. Password ya OTP SMS ki zaroorat nahi.",
+                        fontSize = 13.sp,
+                        color = Muted
                     )
-                    if (phoneVerificationId != null) {
-                        OutlinedTextField(
-                            value = otpCode,
-                            onValueChange = { otpCode = it.filter(Char::isDigit).take(6) },
-                            label = { Text("6-digit OTP") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Text("OTP SMS se aaya code yahan enter karo.", fontSize = 11.sp, color = Muted)
-                    }
                     if (internetAuthStatus.isNotBlank()) {
                         Text(internetAuthStatus, fontSize = 12.sp, color = Brand)
                     }
+                    Text(
+                        "Google sign-in ko pehli baar chalu karne ke liye Firebase mein Google provider aur Web client ID configure karna hoga.",
+                        fontSize = 11.sp,
+                        color = Muted
+                    )
                 }
             },
             confirmButton = {
                 TextButton(
                     enabled = !internetAuthBusy,
                     onClick = {
-                        val digits = internetPhone.filter(Char::isDigit)
-                        val localNumber = when {
-                            digits.length == 12 && digits.startsWith("91") -> digits.drop(2)
-                            digits.length == 10 -> digits
-                            else -> ""
-                        }
-                        if (localNumber.isBlank()) {
-                            internetAuthStatus = "India ka valid 10-digit mobile number bharo."
-                        } else if (phoneVerificationId == null) {
-                            internetAuthBusy = true
-                            internetAuthStatus = "OTP bhej rahe hain..."
-                            val auth = FirebaseAuth.getInstance()
-                            val callbacks = object : com.google.firebase.auth.PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
-                                override fun onVerificationCompleted(credential: com.google.firebase.auth.PhoneAuthCredential) {
-                                    internetAuthStatus = "Number verify ho gaya. Login kar rahe hain..."
-                                    val current = auth.currentUser
-                                    val task = if (current != null) current.linkWithCredential(credential)
-                                        else auth.signInWithCredential(credential)
-                                    task.addOnCompleteListener { result ->
-                                        if (result.isSuccessful) {
-                                            val user = auth.currentUser
-                                            if (user == null) {
-                                                internetAuthStatus = "Login session nahi mila. Dobara try karo."
-                                                internetAuthBusy = false
-                                            } else {
-                                                val profileRef = FirebaseFirestore.getInstance().collection("users").document(user.uid)
-                                                profileRef.get().addOnSuccessListener { profile ->
-                                                    if (profile.exists()) {
-                                                        internetAuthStatus = "Phone verified! MitraChat connected."
-                                                        internetAuthBusy = false
-                                                        showInternetAuth = false
-                                                    } else {
-                                                        profileRef.set(mapOf(
-                                                            "uid" to user.uid,
-                                                            "name" to "MitraChat user",
-                                                            "phone" to "+91$localNumber",
-                                                            "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
-                                                        )).addOnSuccessListener {
-                                                            internetAuthStatus = "Phone verified! MitraChat account ready."
-                                                            internetAuthBusy = false
-                                                            showInternetAuth = false
-                                                        }.addOnFailureListener { error ->
-                                                            internetAuthStatus = error.localizedMessage ?: "Profile save nahi hua."
-                                                            internetAuthBusy = false
-                                                        }
-                                                    }
-                                                }.addOnFailureListener { error ->
-                                                    internetAuthStatus = error.localizedMessage ?: "Profile check nahi ho paya."
-                                                    internetAuthBusy = false
-                                                }
-                                            }
-                                        } else {
-                                            internetAuthStatus = result.exception?.localizedMessage ?: "OTP login nahi hua."
-                                            internetAuthBusy = false
-                                        }
-                                    }
-                                }
-
-                                override fun onVerificationFailed(error: com.google.firebase.FirebaseException) {
-                                    internetAuthStatus = error.localizedMessage ?: "OTP send nahi hua. Firebase Phone Auth setup check karo."
-                                    internetAuthBusy = false
-                                }
-
-                                override fun onCodeSent(
-                                    verificationId: String,
-                                    token: com.google.firebase.auth.PhoneAuthProvider.ForceResendingToken
-                                ) {
-                                    phoneVerificationId = verificationId
-                                    phoneResendToken = token
-                                    internetAuthStatus = "OTP bhej diya gaya. SMS check karo."
-                                    internetAuthBusy = false
-                                }
-                            }
-                            val optionsBuilder = com.google.firebase.auth.PhoneAuthOptions.newBuilder(auth)
-                                .setPhoneNumber("+91$localNumber")
-                                .setTimeout(60L, java.util.concurrent.TimeUnit.SECONDS)
-                                .setActivity(activity)
-                                .setCallbacks(callbacks)
-                            phoneResendToken?.let { optionsBuilder.setForceResendingToken(it) }
-                            com.google.firebase.auth.PhoneAuthProvider.verifyPhoneNumber(optionsBuilder.build())
+                        val webClientId = activity.getString(R.string.server_client_id)
+                        if (webClientId.startsWith("PASTE_") || webClientId.isBlank()) {
+                            internetAuthStatus = "Firebase ka Web client ID abhi add nahi hua. Setup complete karke dobara try karo."
                         } else {
-                            if (otpCode.length != 6) {
-                                internetAuthStatus = "6-digit OTP enter karo."
-                            } else {
-                                internetAuthBusy = true
-                                internetAuthStatus = "OTP verify kar rahe hain..."
-                                val credential = com.google.firebase.auth.PhoneAuthProvider.getCredential(
-                                    phoneVerificationId!!, otpCode
-                                )
-                                val auth = FirebaseAuth.getInstance()
-                                val current = auth.currentUser
-                                val task = if (current != null) current.linkWithCredential(credential)
-                                    else auth.signInWithCredential(credential)
-                                task.addOnCompleteListener { result ->
-                                    if (result.isSuccessful) {
-                                        val user = auth.currentUser
-                                        if (user == null) {
-                                            internetAuthStatus = "Login session nahi mila. Dobara try karo."
-                                            internetAuthBusy = false
-                                        } else {
-                                            val profileRef = FirebaseFirestore.getInstance().collection("users").document(user.uid)
-                                            profileRef.get().addOnSuccessListener { profile ->
-                                                if (profile.exists()) {
-                                                    internetAuthStatus = "Phone verified! MitraChat connected."
-                                                    internetAuthBusy = false
-                                                    showInternetAuth = false
-                                                } else {
-                                                    profileRef.set(mapOf(
-                                                        "uid" to user.uid,
-                                                        "name" to "MitraChat user",
-                                                        "phone" to "+91$localNumber",
-                                                        "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
-                                                    )).addOnSuccessListener {
-                                                        internetAuthStatus = "Phone verified! MitraChat account ready."
-                                                        internetAuthBusy = false
-                                                        showInternetAuth = false
-                                                    }.addOnFailureListener { error ->
-                                                        internetAuthStatus = error.localizedMessage ?: "Profile save nahi hua."
-                                                        internetAuthBusy = false
-                                                    }
-                                                }
-                                            }.addOnFailureListener { error ->
-                                                internetAuthStatus = error.localizedMessage ?: "Profile check nahi ho paya."
-                                                internetAuthBusy = false
-                                            }
-                                        }
-                                    } else {
-                                        internetAuthStatus = result.exception?.localizedMessage ?: "Galat OTP ya verification expire ho gaya."
-                                        internetAuthBusy = false
-                                    }
-                                }
+                            internetAuthBusy = true
+                            internetAuthStatus = "Google account khol rahe hain..."
+                            try {
+                                val options = com.google.android.gms.auth.api.signin.GoogleSignInOptions
+                                    .Builder(com.google.android.gms.auth.api.signin.GoogleSignInOptions.DEFAULT_SIGN_IN)
+                                    .requestEmail()
+                                    .requestIdToken(webClientId)
+                                    .build()
+                                val client = com.google.android.gms.auth.api.signin.GoogleSignIn.getClient(activity, options)
+                                googleSignInLauncher.launch(client.signInIntent)
+                            } catch (error: Exception) {
+                                internetAuthStatus = error.localizedMessage ?: "Google sign-in start nahi hua."
+                                internetAuthBusy = false
                             }
                         }
                     }
                 ) {
-                    Text(
-                        if (internetAuthBusy) "Please wait..."
-                        else if (phoneVerificationId == null) "Send OTP"
-                        else "Verify & continue"
-                    )
+                    Text(if (internetAuthBusy) "Please wait..." else "Continue with Google")
                 }
             },
             dismissButton = {

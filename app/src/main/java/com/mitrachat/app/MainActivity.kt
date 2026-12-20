@@ -23,6 +23,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -946,7 +947,13 @@ private fun MitraChatHome(activity: MainActivity) {
                     val threadItems = remember(smsItems, selectedAddress) {
                         smsItems.filter { sms -> sameSmsAddress(sms.address, selectedAddress.orEmpty()) }.sortedBy { it.date }
                     }
-                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().background((if (darkGlass) Color(0xFF0E1727) else Color.White).copy(alpha = 0.20f), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).padding(horizontal = 12.dp)) {
+                    val smsListState = rememberLazyListState()
+                    LaunchedEffect(selectedAddress, threadItems.size) {
+                        if (threadItems.isNotEmpty()) {
+                            smsListState.scrollToItem(threadItems.lastIndex)
+                        }
+                    }
+                    LazyColumn(state = smsListState, modifier = Modifier.weight(1f).fillMaxWidth().background((if (darkGlass) Color(0xFF0E1727) else Color.White).copy(alpha = 0.20f), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).padding(horizontal = 12.dp)) {
                         itemsIndexed(threadItems, key = { _, sms -> sms.id }) { index, sms ->
                             val outgoing = isOutgoingMessage(activity, sms)
                             val dateFormat = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.getDefault())

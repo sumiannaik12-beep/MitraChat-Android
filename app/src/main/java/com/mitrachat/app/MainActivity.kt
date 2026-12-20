@@ -262,7 +262,8 @@ private fun MitraChatHome(activity: MainActivity) {
     var showUnreadOnly by remember { mutableStateOf(false) }
     var showContacts by remember { mutableStateOf(false) }
     var showActions by remember { mutableStateOf(false) }
-    var darkGlass by remember { mutableStateOf(false) }
+    var darkGlass by remember { mutableStateOf(activity.getSharedPreferences("mitra_settings", Context.MODE_PRIVATE).getBoolean("dark_glass", false)) }
+    var showSettings by remember { mutableStateOf(false) }
     var showDefaultPrompt by remember { mutableStateOf(!isDefaultSmsApp(activity)) }
     var allContacts by remember { mutableStateOf(emptyList<ContactItem>()) }
     var selectedAddress by remember { mutableStateOf<String?>(null) }
@@ -424,10 +425,10 @@ private fun MitraChatHome(activity: MainActivity) {
                             Text("‹", color = Ink, fontSize = 34.sp, modifier = Modifier.clickable { showContacts = false; search = "" }.padding(end = 12.dp))
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(if (showContacts) "Contacts" else "MitraChat", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 29.sp, fontWeight = FontWeight.SemiBold)
+                            Text(if (showSettings) "Settings" else if (showContacts) "Contacts" else "MitraChat", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 29.sp, fontWeight = FontWeight.SemiBold)
                             Text(if (showContacts) "${allContacts.size} saved contacts" else if (isDefault) "SMS inbox • ${smsItems.count { it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && !it.read }} unread" else "Messages", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 14.sp)
                         }
-                        Text(if (darkGlass) "☀" else "☾", color = if (darkGlass) Color(0xFFFFD98A) else Ink, fontSize = 25.sp, modifier = Modifier.clickable { darkGlass = !darkGlass }.padding(horizontal = 8.dp, vertical = 4.dp))
+                        Text("⚙", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 25.sp, modifier = Modifier.clickable { showSettings = true }.padding(horizontal = 8.dp, vertical = 4.dp))
                     }
                 }
 
@@ -641,13 +642,73 @@ private fun MitraChatHome(activity: MainActivity) {
                 }
                 }
 
-            if (selectedAddress == null) FloatingActionButton(
+            if (selectedAddress == null && !showSettings) FloatingActionButton(
                 onClick = { showActions = true },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(22.dp),
                 containerColor = Brand,
                 contentColor = Color.White
             ) {
                 Text("+", fontSize = 30.sp, fontWeight = FontWeight.Light)
+            }
+            if (showSettings) {
+                Column(
+                    modifier = Modifier.fillMaxSize()
+                        .background(Brush.linearGradient(if (darkGlass) listOf(Color(0xFF080D18), Color(0xFF111A2B), Color(0xFF101522)) else listOf(Color(0xFFEAF3FF), Color(0xFFF7F1FF), Color(0xFFE8F7F7))))
+                        .padding(horizontal = 18.dp, vertical = 20.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 22.dp)) {
+                        Text("‹", fontSize = 34.sp, color = if (darkGlass) Color.White else Ink, modifier = Modifier.clickable { showSettings = false }.padding(end = 12.dp))
+                        Column {
+                            Text("Settings", fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = if (darkGlass) Color.White else Ink)
+                            Text("Customize your MitraChat", fontSize = 13.sp, color = if (darkGlass) Color(0xFFB7C4D9) else Muted)
+                        }
+                    }
+                    Text("APPEARANCE", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (darkGlass) Color(0xFFB7C4D9) else Muted, modifier = Modifier.padding(start = 6.dp, bottom = 8.dp))
+                    Card(
+                        modifier = Modifier.fillMaxWidth().border(1.dp, if (darkGlass) Color(0xFF9ABCE8).copy(alpha = 0.42f) else GlassBorder, RoundedCornerShape(22.dp)),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(containerColor = if (darkGlass) Color(0xFF26364F).copy(alpha = 0.86f) else Color.White.copy(alpha = 0.58f))
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Dark Liquid Glass", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (darkGlass) Color.White else Ink)
+                                Text(if (darkGlass) "Dark appearance is enabled" else "Light appearance is enabled", fontSize = 12.sp, color = if (darkGlass) Color(0xFFB7C4D9) else Muted)
+                            }
+                            Switch(checked = darkGlass, onCheckedChange = {
+                                darkGlass = it
+                                activity.getSharedPreferences("mitra_settings", Context.MODE_PRIVATE).edit().putBoolean("dark_glass", it).apply()
+                            })
+                        }
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    Text("NOTIFICATIONS", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (darkGlass) Color(0xFFB7C4D9) else Muted, modifier = Modifier.padding(start = 6.dp, bottom = 8.dp))
+                    Card(
+                        modifier = Modifier.fillMaxWidth().border(1.dp, if (darkGlass) Color(0xFF9ABCE8).copy(alpha = 0.42f) else GlassBorder, RoundedCornerShape(22.dp)),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(containerColor = if (darkGlass) Color(0xFF26364F).copy(alpha = 0.86f) else Color.White.copy(alpha = 0.58f))
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text("Message notifications", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (darkGlass) Color.White else Ink)
+                            Text("Notification permission and alerts are managed by Android settings.", fontSize = 12.sp, color = if (darkGlass) Color(0xFFB7C4D9) else Muted)
+                            TextButton(onClick = {
+                                val intent = Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, activity.packageName)
+                                activity.startActivity(intent)
+                            }) { Text("Open notification settings") }
+                        }
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    Text("ABOUT", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (darkGlass) Color(0xFFB7C4D9) else Muted, modifier = Modifier.padding(start = 6.dp, bottom = 8.dp))
+                    Card(
+                        modifier = Modifier.fillMaxWidth().border(1.dp, if (darkGlass) Color(0xFF9ABCE8).copy(alpha = 0.42f) else GlassBorder, RoundedCornerShape(22.dp)),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(containerColor = if (darkGlass) Color(0xFF26364F).copy(alpha = 0.86f) else Color.White.copy(alpha = 0.58f))
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text("MitraChat", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (darkGlass) Color.White else Ink)
+                            Text("Version 1.0 • SMS messaging app", fontSize = 12.sp, color = if (darkGlass) Color(0xFFB7C4D9) else Muted)
+                        }
+                    }
+                }
             }
         }
     }

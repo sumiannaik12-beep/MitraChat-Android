@@ -26,27 +26,6 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    match /invites/{inviteCode} {
-      allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['ownerUid', 'ownerName', 'createdAt', 'usedBy'])
-        && request.resource.data.ownerUid == request.auth.uid
-        && request.resource.data.ownerName is string
-        && request.resource.data.ownerName.size() > 0
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.usedBy == '';
-      allow read: if signedIn() && resource.data.usedBy == '';
-      allow update: if signedIn()
-        && resource.data.usedBy == ''
-        && resource.data.ownerUid != request.auth.uid
-        && request.resource.data.ownerUid == resource.data.ownerUid
-        && request.resource.data.ownerName == resource.data.ownerName
-        && request.resource.data.createdAt == resource.data.createdAt
-        && request.resource.data.usedBy == request.auth.uid
-        && request.resource.data.redeemedAt == request.time
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy', 'redeemedAt']);
-      allow delete: if false;
-    }
-
     match /conversations/{conversationId} {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['participants', 'participantNames', 'createdAt', 'lastMessage', 'lastMessageAt'])

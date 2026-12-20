@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="mitra_icon_background">#07152F</color>
-    <string name="server_client_id">PASTE_WEB_CLIENT_ID_FROM_FIREBASE</string>
 </resources>

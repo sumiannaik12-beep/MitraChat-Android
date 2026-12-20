@@ -440,7 +440,6 @@ private fun MitraChatHome(activity: MainActivity) {
                             Text(if (showSettings) "Settings" else if (showContacts || selectedTab == "Contacts") "Contacts" else if (selectedTab == "SMS") "SMS Messages" else "MitraChat", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 29.sp, fontWeight = FontWeight.SemiBold)
                             Text(if (showSettings) "Your preferences" else if (showContacts || selectedTab == "Contacts") "${allContacts.size} saved contacts" else if (selectedTab == "SMS") "SMS inbox • ${smsItems.count { it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && !it.read }} unread" else "Your conversations, all in one place", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 14.sp)
                         }
-                        Text("⚙", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 25.sp, modifier = Modifier.clickable { showSettings = true }.padding(horizontal = 8.dp, vertical = 4.dp))
                     }
                 }
 
@@ -539,20 +538,9 @@ private fun MitraChatHome(activity: MainActivity) {
                                 }
                             }
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.fillMaxWidth()) {
                             Card(
-                                modifier = Modifier.weight(1f).clickable { selectedTab = "SMS"; showContacts = false },
-                                shape = RoundedCornerShape(24.dp),
-                                colors = CardDefaults.cardColors(containerColor = if (darkGlass) Color(0xFF26364F).copy(alpha = 0.68f) else Color.White.copy(alpha = 0.62f))
-                            ) {
-                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text("✉", fontSize = 24.sp, color = Brand)
-                                    Text("SMS Inbox", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                                    Text("${smsItems.size} messages", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 12.sp)
-                                }
-                            }
-                            Card(
-                                modifier = Modifier.weight(1f).clickable { selectedTab = "Contacts"; showContacts = true; if (!contactsGranted) contactsPermissionLauncher.launch(android.Manifest.permission.READ_CONTACTS) },
+                                modifier = Modifier.fillMaxWidth().clickable { selectedTab = "Contacts"; showContacts = true; if (!contactsGranted) contactsPermissionLauncher.launch(android.Manifest.permission.READ_CONTACTS) },
                                 shape = RoundedCornerShape(24.dp),
                                 colors = CardDefaults.cardColors(containerColor = if (darkGlass) Color(0xFF26364F).copy(alpha = 0.68f) else Color.White.copy(alpha = 0.62f))
                             ) {
@@ -737,7 +725,7 @@ private fun MitraChatHome(activity: MainActivity) {
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    listOf("Chats", "SMS", "Contacts", "Settings").forEach { tab ->
+                    listOf("Chats", "Contacts", "Settings").forEach { tab ->
                         Column(
                             modifier = Modifier.weight(1f).clickable {
                                 selectedTab = tab
@@ -750,7 +738,7 @@ private fun MitraChatHome(activity: MainActivity) {
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                when (tab) { "Chats" -> "◉"; "SMS" -> "✉"; "Contacts" -> "◎"; else -> "⚙" },
+                                when (tab) { "Chats" -> "◉"; "Contacts" -> "◎"; else -> "⚙" },
                                 color = if (selectedTab == tab) Brand else navText,
                                 fontSize = 19.sp
                             )

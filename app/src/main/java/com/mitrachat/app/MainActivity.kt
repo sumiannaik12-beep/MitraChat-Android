@@ -79,6 +79,13 @@ private data class InternetMessageItem(
     val sentAt: Long
 )
 
+private data class ChatListRow(
+    val key: String,
+    val timestamp: Long,
+    val sms: SmsItem? = null,
+    val internet: InternetConversationItem? = null
+)
+
 private fun markOutgoingMessage(context: Context, messageUri: Uri?) {
     val id = messageUri?.lastPathSegment ?: return
     context.getSharedPreferences("outgoing_sms", Context.MODE_PRIVATE)
@@ -633,6 +640,18 @@ private fun MitraChatHome(activity: MainActivity) {
                                 .mapNotNull { thread -> thread.maxByOrNull { it.date } }
                                 .sortedByDescending { it.date }
                         }
+
+                        val visibleInternetItems = remember(internetConversations, showUnreadOnly, search) {
+                            if (showUnreadOnly) emptyList() else internetConversations.filter {
+                                it.peerName.contains(search, ignoreCase = true) ||
+                                    it.lastMessage.contains(search, ignoreCase = true) || search.isBlank()
+                            }
+                        }
+                        val combinedChatRows = remember(visibleItems, visibleInternetItems) {
+                            (visibleItems.map { ChatListRow("sms_" + it.address, it.date, sms = it) } +
+                                visibleInternetItems.map { ChatListRow("internet_" + it.id, it.lastMessageAt, internet = it) })
+                                .sortedByDescending { it.timestamp }
+                        }
                         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             FilterChip(selected = !showUnreadOnly, onClick = { showUnreadOnly = false }, label = { Text("All") })
                             Spacer(Modifier.width(8.dp))
@@ -644,49 +663,54 @@ private fun MitraChatHome(activity: MainActivity) {
                             Text(if (showUnreadOnly) "No unread conversations." else "Abhi koi conversation nahi hai.", color = Muted, modifier = Modifier.padding(20.dp))
                         } else {
                             LazyColumn(modifier = Modifier.weight(1f)) {
-                                items(internetConversations.filter { it.peerName.contains(search, true) || it.lastMessage.contains(search, true) || search.isBlank() }, key = { "internet_" + it.id }) { conversation ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)
-                                            .background(
-                                                Brush.linearGradient(if (darkGlass) listOf(Color(0xFF293A54).copy(alpha = 0.88f), Color(0xFF18263B).copy(alpha = 0.76f)) else listOf(Color.White.copy(alpha = 0.76f), Color(0xFFDCEBFA).copy(alpha = 0.34f))),
-                                                RoundedCornerShape(24.dp)
-                                            )
-                                            .border(1.dp, if (darkGlass) Color(0xFF9ABCE8).copy(alpha = 0.42f) else GlassBorder, RoundedCornerShape(24.dp))
-                                            .clickable {
-                                                selectedInternetConversationId = conversation.id
-                                                selectedInternetPeerName = conversation.peerName
-                                                selectedAddress = null
-                                                replyText = ""
-                                                replyStatus = ""
-                                            }.padding(horizontal = 14.dp, vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Box(Modifier.size(54.dp).background(if (darkGlass) Color(0xFF344968) else Color(0xFFDCE8EF), CircleShape), contentAlignment = Alignment.Center) {
-                                            Text(conversation.peerName.take(1).uppercase(), color = Brand, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
-                                        }
-                                        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                                            Text(conversation.peerName, color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                                            Text(conversation.lastMessage.ifBlank { "Internet chat connected" }, color = Muted, fontSize = 13.sp, maxLines = 1)
-                                        }
-                                        Text("NET", color = Brand, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                                items(visibleItems, key = { "sms_" + it.address }) { sms ->
-                                    SmsRow(sms, contactNames[sms.address], darkGlass) {
-                                        selectedAddress = sms.address
-                                        replyStatus = ""
-                                        replyText = ""
-                                        scope.launch {
-                                            withContext(Dispatchers.IO) {
-                                                val values = ContentValues().apply { put(Telephony.Sms.READ, 1) }
-                                                activity.contentResolver.update(
-                                                    Telephony.Sms.CONTENT_URI,
-                                                    values,
-                                                    "${Telephony.Sms.ADDRESS} = ? AND ${Telephony.Sms.READ} = 0",
-                                                    arrayOf(sms.address)
+                                items(combinedChatRows, key = { it.key }) { row ->
+                                    val conversation = row.internet
+                                    if (conversation != null) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)
+                                                .background(
+                                                    Brush.linearGradient(if (darkGlass) listOf(Color(0xFF293A54).copy(alpha = 0.88f), Color(0xFF18263B).copy(alpha = 0.76f)) else listOf(Color.White.copy(alpha = 0.76f), Color(0xFFDCEBFA).copy(alpha = 0.34f))),
+                                                    RoundedCornerShape(24.dp)
                                                 )
+                                                .border(1.dp, if (darkGlass) Color(0xFF9ABCE8).copy(alpha = 0.42f) else GlassBorder, RoundedCornerShape(24.dp))
+                                                .clickable {
+                                                    selectedInternetConversationId = conversation.id
+                                                    selectedInternetPeerName = conversation.peerName
+                                                    selectedAddress = null
+                                                    replyText = ""
+                                                    replyStatus = ""
+                                                }.padding(horizontal = 14.dp, vertical = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Box(Modifier.size(54.dp).background(if (darkGlass) Color(0xFF344968) else Color(0xFFDCE8EF), CircleShape), contentAlignment = Alignment.Center) {
+                                                Text(conversation.peerName.take(1).uppercase(), color = Brand, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
                                             }
-                                            smsItems = withContext(Dispatchers.IO) { loadSms(activity) }
+                                            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                                                Text(conversation.peerName, color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                                Text(conversation.lastMessage.ifBlank { "Internet chat connected" }, color = Muted, fontSize = 13.sp, maxLines = 1)
+                                            }
+                                            Text("NET", color = Brand, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    } else {
+                                        val sms = row.sms
+                                        if (sms != null) {
+                                            SmsRow(sms, contactNames[sms.address], darkGlass) {
+                                                selectedAddress = sms.address
+                                                replyStatus = ""
+                                                replyText = ""
+                                                scope.launch {
+                                                    withContext(Dispatchers.IO) {
+                                                        val values = ContentValues().apply { put(Telephony.Sms.READ, 1) }
+                                                        activity.contentResolver.update(
+                                                            Telephony.Sms.CONTENT_URI,
+                                                            values,
+                                                            "${Telephony.Sms.ADDRESS} = ? AND ${Telephony.Sms.READ} = 0",
+                                                            arrayOf(sms.address)
+                                                        )
+                                                    }
+                                                    smsItems = withContext(Dispatchers.IO) { loadSms(activity) }
+                                                }
+                                            }
                                         }
                                     }
                                 }

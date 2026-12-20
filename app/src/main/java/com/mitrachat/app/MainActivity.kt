@@ -274,7 +274,7 @@ private fun sameSmsAddress(first: String, second: String): Boolean {
 private fun loadSms(context: Context): List<SmsItem> {
     if (!isDefaultSmsApp(context)) return emptyList()
     val result = mutableListOf<SmsItem>()
-    val projection = arrayOf(Telephony.Sms._ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE, Telephony.Sms.READ)
+    val projection = arrayOf(Telephony.Sms._ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.DATE_SENT, Telephony.Sms.TYPE, Telephony.Sms.READ)
     context.contentResolver.query(
         Telephony.Sms.CONTENT_URI,
         projection,
@@ -286,15 +286,21 @@ private fun loadSms(context: Context): List<SmsItem> {
         val addressIndex = cursor.getColumnIndex(Telephony.Sms.ADDRESS)
         val bodyIndex = cursor.getColumnIndex(Telephony.Sms.BODY)
         val dateIndex = cursor.getColumnIndex(Telephony.Sms.DATE)
+        val dateSentIndex = cursor.getColumnIndex(Telephony.Sms.DATE_SENT)
         val typeIndex = cursor.getColumnIndex(Telephony.Sms.TYPE)
         val readIndex = cursor.getColumnIndex(Telephony.Sms.READ)
         while (cursor.moveToNext()) {
+            val receivedDate = if (dateIndex >= 0) cursor.getLong(dateIndex) else 0L
+            val sentDate = if (dateSentIndex >= 0) cursor.getLong(dateSentIndex) else 0L
+            // Some SMS providers retain the original SMSC sent timestamp separately.
+            // Prefer it only when present; otherwise keep the received timestamp.
+            val messageDate = if (sentDate > 0L) sentDate else receivedDate
             result.add(
                 SmsItem(
                     id = if (idIndex >= 0) cursor.getLong(idIndex) else -1L,
                     address = if (addressIndex >= 0) cursor.getString(addressIndex).orEmpty() else "Unknown",
                     body = if (bodyIndex >= 0) cursor.getString(bodyIndex).orEmpty() else "",
-                    date = if (dateIndex >= 0) cursor.getLong(dateIndex) else 0L,
+                    date = messageDate,
                     type = if (typeIndex >= 0) cursor.getInt(typeIndex) else Telephony.Sms.MESSAGE_TYPE_INBOX,
                     read = readIndex < 0 || cursor.getInt(readIndex) == 1
                 )

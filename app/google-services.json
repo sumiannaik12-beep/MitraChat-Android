@@ -1,0 +1,28 @@
+{
+  "project_info": {
+    "project_number": "774237610365",
+    "project_id": "mitrachat-9e7b5",
+    "storage_bucket": "mitrachat-9e7b5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:774237610365:android:9199daf1f7a73bc76a2c14",
+        "android_client_info": {
+          "package_name": "com.mitrachat.app"
+        }
+      },
+      "api_key": [
+        {
+          "current_key": "AIzaSyDYoQfjE5utPaGeT8AmTUJtp4EdMpJA_xM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

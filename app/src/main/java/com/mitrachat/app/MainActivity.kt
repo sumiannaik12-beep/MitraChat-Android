@@ -363,6 +363,13 @@ private fun MitraChatHome(activity: MainActivity) {
             }
         }
     }
+    var showInternetAuth by remember { mutableStateOf(false) }
+    var internetRegisterMode by remember { mutableStateOf(true) }
+    var internetName by remember { mutableStateOf("") }
+    var internetPhone by remember { mutableStateOf("") }
+    var internetPassword by remember { mutableStateOf("") }
+    var internetConfirmPassword by remember { mutableStateOf("") }
+    var internetAuthStatus by remember { mutableStateOf("") }
     var showCompose by remember { mutableStateOf(false) }
     var phoneNumber by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
@@ -778,6 +785,11 @@ private fun MitraChatHome(activity: MainActivity) {
                     }, modifier = Modifier.fillMaxWidth()) { Text("Contacts") }
                     TextButton(onClick = {
                         showActions = false
+                        showInternetAuth = true
+                        internetAuthStatus = ""
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Internet Chat") }
+                    TextButton(onClick = {
+                        showActions = false
                         showContacts = false
                         search = ""
                         phoneNumber = ""
@@ -789,6 +801,90 @@ private fun MitraChatHome(activity: MainActivity) {
             },
             confirmButton = {
                 TextButton(onClick = { showActions = false }) { Text("Close") }
+            }
+        )
+    }
+
+    if (showInternetAuth) {
+        AlertDialog(
+            onDismissRequest = { showInternetAuth = false },
+            title = { Text("MitraChat Internet") },
+            text = {
+                Column(
+                    modifier = Modifier.heightIn(max = 470.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Text("Free internet messaging between MitraChat users", fontSize = 13.sp, color = Muted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { internetRegisterMode = true; internetAuthStatus = "" }) {
+                            Text("Create account", fontWeight = if (internetRegisterMode) FontWeight.Bold else FontWeight.Normal)
+                        }
+                        TextButton(onClick = { internetRegisterMode = false; internetAuthStatus = "" }) {
+                            Text("Login", fontWeight = if (!internetRegisterMode) FontWeight.Bold else FontWeight.Normal)
+                        }
+                    }
+                    if (internetRegisterMode) {
+                        OutlinedTextField(
+                            value = internetName,
+                            onValueChange = { internetName = it },
+                            label = { Text("Your name") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    OutlinedTextField(
+                        value = internetPhone,
+                        onValueChange = { internetPhone = it.filter { ch -> ch.isDigit() || ch == '+' }.take(16) },
+                        label = { Text("Mobile number") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = internetPassword,
+                        onValueChange = { internetPassword = it },
+                        label = { Text("Password") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (internetRegisterMode) {
+                        OutlinedTextField(
+                            value = internetConfirmPassword,
+                            onValueChange = { internetConfirmPassword = it },
+                            label = { Text("Confirm password") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    Text(
+                        "No OTP and no separate MitraChat ID. Mobile number will be the account name. Number ownership will not be verified.",
+                        fontSize = 11.sp,
+                        color = Muted
+                    )
+                    Text(
+                        "Account creation is a preview only. Secure account service is not connected yet; nothing will be registered or sent.",
+                        fontSize = 11.sp,
+                        color = Brand
+                    )
+                    if (internetAuthStatus.isNotBlank()) {
+                        Text(internetAuthStatus, fontSize = 12.sp, color = Brand)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    internetAuthStatus = when {
+                        internetPhone.isBlank() || internetPassword.isBlank() -> "Mobile number aur password bharo."
+                        internetRegisterMode && internetName.isBlank() -> "Apna naam bharo."
+                        internetRegisterMode && internetPassword != internetConfirmPassword -> "Dono password match nahi karte."
+                        internetPassword.length < 8 -> "Password kam se kam 8 characters ka rakho."
+                        else -> "Form ready hai. Secure backend connect hone ke baad account create/login chalega."
+                    }
+                }) {
+                    Text(if (internetRegisterMode) "Create account" else "Login")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showInternetAuth = false }) { Text("Close") }
             }
         )
     }

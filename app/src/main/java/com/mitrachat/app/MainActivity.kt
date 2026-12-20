@@ -951,7 +951,7 @@ private fun MitraChatHome(activity: MainActivity) {
                             val outgoing = isOutgoingMessage(activity, sms)
                             val dateFormat = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.getDefault())
                             val dayFormat = java.text.SimpleDateFormat("EEE, dd MMM", java.util.Locale.getDefault())
-                            val showDay = index == 0 || (index < threadItems.lastIndex && dateFormat.format(java.util.Date(threadItems[index + 1].date)) != dateFormat.format(java.util.Date(sms.date)))
+                            val showDay = index == 0 || (index > 0 && dateFormat.format(java.util.Date(threadItems[index - 1].date)) != dateFormat.format(java.util.Date(sms.date)))
                             if (showDay) {
                                 Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp), horizontalArrangement = Arrangement.Center) {
                                     Surface(color = Color(0xFFE1E7EE), shape = RoundedCornerShape(16.dp)) {

@@ -1389,6 +1389,7 @@ private fun MitraChatHome(activity: MainActivity) {
                                 val db = FirebaseFirestore.getInstance()
                                 val inviteRef = db.collection("invites").document(token)
                                 db.runTransaction { transaction ->
+                                    val myProfile = transaction.get(db.collection("users").document(user.uid))
                                     val inviteSnapshot = transaction.get(inviteRef)
                                     val ownerUid = inviteSnapshot.getString("ownerUid")
                                     val usedBy = inviteSnapshot.getString("usedBy")
@@ -1412,6 +1413,10 @@ private fun MitraChatHome(activity: MainActivity) {
                                     if (!existingConversation.exists()) {
                                         transaction.set(conversationRef, mapOf(
                                             "participants" to participants,
+                                            "participantNames" to mapOf(
+                                                user.uid to (myProfile.getString("name") ?: "MitraChat user"),
+                                                ownerUid to (inviteSnapshot.getString("ownerName") ?: "MitraChat user")
+                                            ),
                                             "createdAt" to FieldValue.serverTimestamp(),
                                             "lastMessage" to "",
                                             "lastMessageAt" to FieldValue.serverTimestamp()

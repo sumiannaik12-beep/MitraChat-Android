@@ -23,7 +23,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -945,20 +944,14 @@ private fun MitraChatHome(activity: MainActivity) {
                     }
                 } else {
                     val threadItems = remember(smsItems, selectedAddress) {
-                        smsItems.filter { sms -> sameSmsAddress(sms.address, selectedAddress.orEmpty()) }.sortedBy { it.date }
+                        smsItems.filter { sms -> sameSmsAddress(sms.address, selectedAddress.orEmpty()) }.sortedByDescending { it.date }
                     }
-                    val smsListState = rememberLazyListState()
-                    LaunchedEffect(selectedAddress, threadItems.size) {
-                        if (threadItems.isNotEmpty()) {
-                            smsListState.scrollToItem(threadItems.lastIndex)
-                        }
-                    }
-                    LazyColumn(state = smsListState, modifier = Modifier.weight(1f).fillMaxWidth().background((if (darkGlass) Color(0xFF0E1727) else Color.White).copy(alpha = 0.20f), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).padding(horizontal = 12.dp)) {
+                    LazyColumn(reverseLayout = true, modifier = Modifier.weight(1f).fillMaxWidth().background((if (darkGlass) Color(0xFF0E1727) else Color.White).copy(alpha = 0.20f), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).padding(horizontal = 12.dp)) {
                         itemsIndexed(threadItems, key = { _, sms -> sms.id }) { index, sms ->
                             val outgoing = isOutgoingMessage(activity, sms)
                             val dateFormat = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.getDefault())
                             val dayFormat = java.text.SimpleDateFormat("EEE, dd MMM", java.util.Locale.getDefault())
-                            val showDay = index == 0 || dateFormat.format(java.util.Date(threadItems[index - 1].date)) != dateFormat.format(java.util.Date(sms.date))
+                            val showDay = index == 0 || dateFormat.format(java.util.Date(threadItems[index + 1].date)) != dateFormat.format(java.util.Date(sms.date))
                             if (showDay) {
                                 Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp), horizontalArrangement = Arrangement.Center) {
                                     Surface(color = Color(0xFFE1E7EE), shape = RoundedCornerShape(16.dp)) {

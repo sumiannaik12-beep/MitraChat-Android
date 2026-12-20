@@ -43,6 +43,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FieldValue
 
 private val Ink = Color(0xFF202124)
 private val Muted = Color(0xFF687078)
@@ -376,6 +377,11 @@ private fun MitraChatHome(activity: MainActivity) {
     var internetConfirmPassword by remember { mutableStateOf("") }
     var internetAuthStatus by remember { mutableStateOf("") }
     var internetAuthBusy by remember { mutableStateOf(false) }
+    var showInviteDialog by remember { mutableStateOf(false) }
+    var inviteCode by remember { mutableStateOf("") }
+    var inviteInput by remember { mutableStateOf("") }
+    var inviteStatus by remember { mutableStateOf("") }
+    var inviteBusy by remember { mutableStateOf(false) }
     var showCompose by remember { mutableStateOf(false) }
     var phoneNumber by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
@@ -929,6 +935,16 @@ private fun MitraChatHome(activity: MainActivity) {
                     }, modifier = Modifier.fillMaxWidth()) { Text("Internet Chat") }
                     TextButton(onClick = {
                         showActions = false
+                        if (FirebaseAuth.getInstance().currentUser == null) {
+                            showInternetAuth = true
+                            internetAuthStatus = "Pehle apne MitraChat account mein login karo."
+                        } else {
+                            showInviteDialog = true
+                            inviteStatus = ""
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Invite / join Internet Chat") }
+                    TextButton(onClick = {
+                        showActions = false
                         showContacts = false
                         search = ""
                         phoneNumber = ""
@@ -1080,6 +1096,140 @@ private fun MitraChatHome(activity: MainActivity) {
             },
             dismissButton = {
                 TextButton(onClick = { showInternetAuth = false }) { Text("Close") }
+            }
+        )
+    }
+
+    if (showInviteDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!inviteBusy) showInviteDialog = false },
+            title = { Text("Connect on MitraChat") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Ek private invite code share karo ya kisi ka code enter karke Internet conversation connect karo.", fontSize = 13.sp, color = Muted)
+                    if (inviteCode.isNotBlank()) {
+                        Text("Your invite code", fontWeight = FontWeight.SemiBold)
+                        Surface(color = Color(0xFFE8F1FC), shape = RoundedCornerShape(12.dp)) {
+                            Text(inviteCode, modifier = Modifier.fillMaxWidth().padding(12.dp), color = Ink, fontWeight = FontWeight.Bold)
+                        }
+                        TextButton(
+                            enabled = !inviteBusy,
+                            onClick = {
+                                val share = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, "Join me on MitraChat. Open MitraChat > Create new > Invite / join Internet Chat and enter this one-time code: $inviteCode")
+                                }
+                                activity.startActivity(Intent.createChooser(share, "Share MitraChat invite"))
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Share invite code") }
+                    }
+                    OutlinedTextField(
+                        value = inviteInput,
+                        onValueChange = { inviteInput = it.filter { ch -> ch.isLetterOrDigit() }.take(48).uppercase() },
+                        label = { Text("Friend's invite code") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (inviteStatus.isNotBlank()) {
+                        Text(inviteStatus, fontSize = 12.sp, color = Brand)
+                    }
+                }
+            },
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(
+                        enabled = !inviteBusy,
+                        onClick = {
+                            val user = FirebaseAuth.getInstance().currentUser
+                            if (user == null) {
+                                inviteStatus = "Pehle login karo."
+                            } else {
+                                inviteBusy = true
+                                inviteStatus = "Secure invite bana rahe hain..."
+                                val token = ByteArray(24).also { java.security.SecureRandom().nextBytes(it) }
+                                    .joinToString("") { byte -> "%02X".format(byte) }
+                                val db = FirebaseFirestore.getInstance()
+                                db.collection("users").document(user.uid).get()
+                                    .addOnSuccessListener { profile ->
+                                        val invite = hashMapOf(
+                                            "ownerUid" to user.uid,
+                                            "ownerName" to (profile.getString("name") ?: "MitraChat user"),
+                                            "createdAt" to FieldValue.serverTimestamp(),
+                                            "usedBy" to ""
+                                        )
+                                        db.collection("invites").document(token).set(invite)
+                                            .addOnSuccessListener {
+                                                inviteCode = token
+                                                inviteStatus = "Invite ready. Is code ko sirf usi person ke saath share karo jise connect karna hai."
+                                                inviteBusy = false
+                                            }
+                                            .addOnFailureListener { error ->
+                                                inviteStatus = error.localizedMessage ?: "Invite create nahi hua."
+                                                inviteBusy = false
+                                            }
+                                    }
+                                    .addOnFailureListener { error ->
+                                        inviteStatus = error.localizedMessage ?: "Profile load nahi hua."
+                                        inviteBusy = false
+                                    }
+                            }
+                        }
+                    ) { Text(if (inviteBusy) "Please wait..." else "Create invite") }
+                    TextButton(
+                        enabled = !inviteBusy && inviteInput.length == 48,
+                        onClick = {
+                            val user = FirebaseAuth.getInstance().currentUser
+                            val token = inviteInput.trim().uppercase()
+                            if (user == null) {
+                                inviteStatus = "Pehle login karo."
+                            } else {
+                                inviteBusy = true
+                                inviteStatus = "Invite verify kar rahe hain..."
+                                val db = FirebaseFirestore.getInstance()
+                                val inviteRef = db.collection("invites").document(token)
+                                db.runTransaction { transaction ->
+                                    val inviteSnapshot = transaction.get(inviteRef)
+                                    val ownerUid = inviteSnapshot.getString("ownerUid")
+                                    val usedBy = inviteSnapshot.getString("usedBy")
+                                    if (!inviteSnapshot.exists() || ownerUid.isNullOrBlank()) {
+                                        throw IllegalStateException("Invite code valid nahi hai.")
+                                    }
+                                    if (!usedBy.isNullOrEmpty()) {
+                                        throw IllegalStateException("Ye invite code pehle use ho chuka hai.")
+                                    }
+                                    if (ownerUid == user.uid) {
+                                        throw IllegalStateException("Apna invite code khud use nahi kar sakte.")
+                                    }
+                                    val participants = listOf(user.uid, ownerUid).sorted()
+                                    val conversationId = participants.joinToString("_")
+                                    val conversationRef = db.collection("conversations").document(conversationId)
+                                    transaction.update(inviteRef, mapOf(
+                                        "usedBy" to user.uid,
+                                        "redeemedAt" to FieldValue.serverTimestamp()
+                                    ))
+                                    transaction.set(conversationRef, mapOf(
+                                        "participants" to participants,
+                                        "createdAt" to FieldValue.serverTimestamp(),
+                                        "lastMessage" to "",
+                                        "lastMessageAt" to FieldValue.serverTimestamp()
+                                    ))
+                                    conversationId
+                                }.addOnSuccessListener {
+                                    inviteStatus = "Connected! Internet conversation ka secure link ban gaya hai."
+                                    inviteBusy = false
+                                    inviteInput = ""
+                                }.addOnFailureListener { error ->
+                                    inviteStatus = error.localizedMessage ?: "Invite connect nahi hua."
+                                    inviteBusy = false
+                                }
+                            }
+                        }
+                    ) { Text("Join conversation") }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { if (!inviteBusy) showInviteDialog = false }) { Text("Close") }
             }
         )
     }

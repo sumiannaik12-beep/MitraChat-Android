@@ -579,8 +579,10 @@ private fun MitraChatHome(activity: MainActivity) {
                 } else if (selectedAddress == null) {
                     if (showContacts || selectedTab == "Contacts") {
                         Text("Saved contacts • ${allContacts.size}", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 22.dp, top = 18.dp, bottom = 10.dp))
-                        val visibleContacts = allContacts.filter {
-                            it.name.contains(search, ignoreCase = true) || it.number.contains(search, ignoreCase = true)
+                        val visibleContacts = remember(allContacts, search) {
+                            allContacts.filter {
+                                it.name.contains(search, ignoreCase = true) || it.number.contains(search, ignoreCase = true)
+                            }
                         }
                         if (!contactsGranted) {
                             Text("Contacts permission allow karo, phir saved contacts yahan dikhenge.", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, modifier = Modifier.padding(22.dp))
@@ -614,7 +616,9 @@ private fun MitraChatHome(activity: MainActivity) {
                     } else {
                         Text(if (isDefault) "SMS messages" else "Ready to set up", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 22.dp, top = 18.dp, bottom = 10.dp))
                         Text(inboxStatus, color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp))
-                        val visibleItems = smsItems.filter { (!showUnreadOnly || (it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && !it.read)) && (it.address.contains(search, ignoreCase = true) || it.body.contains(search, ignoreCase = true) || (contactNames[it.address]?.contains(search, ignoreCase = true) == true)) }
+                        val visibleItems = remember(smsItems, showUnreadOnly, search, contactNames) {
+                            smsItems.filter { (!showUnreadOnly || (it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && !it.read)) && (it.address.contains(search, ignoreCase = true) || it.body.contains(search, ignoreCase = true) || (contactNames[it.address]?.contains(search, ignoreCase = true) == true)) }
+                        }
                         if (isDefault && visibleItems.isEmpty()) {
                             Text(if (showUnreadOnly) "No unread SMS found." else "No matching SMS found.", color = Muted, modifier = Modifier.padding(22.dp))
                         } else if (isDefault) {
@@ -639,7 +643,9 @@ private fun MitraChatHome(activity: MainActivity) {
                         }
                     }
                 } else {
-                    val threadItems = smsItems.filter { sms -> PhoneNumberUtils.compare(sms.address, selectedAddress.orEmpty()) }.sortedBy { it.date }
+                    val threadItems = remember(smsItems, selectedAddress) {
+                        smsItems.filter { sms -> PhoneNumberUtils.compare(sms.address, selectedAddress.orEmpty()) }.sortedBy { it.date }
+                    }
                     LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().background((if (darkGlass) Color(0xFF0E1727) else Color.White).copy(alpha = 0.20f), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).padding(horizontal = 12.dp)) {
                         itemsIndexed(threadItems, key = { _, sms -> sms.id }) { index, sms ->
                             val outgoing = isOutgoingMessage(activity, sms)

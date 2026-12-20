@@ -20,6 +20,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -651,63 +652,97 @@ private fun MitraChatHome(activity: MainActivity) {
                 Text("+", fontSize = 30.sp, fontWeight = FontWeight.Light)
             }
             if (showSettings) {
+                val panel = if (darkGlass) Color(0xFF26364F).copy(alpha = 0.86f) else Color.White.copy(alpha = 0.66f)
+                val primaryText = if (darkGlass) Color(0xFFF3F6FF) else Ink
+                val secondaryText = if (darkGlass) Color(0xFFB7C4D9) else Muted
+                val outline = if (darkGlass) Color(0xFF9ABCE8).copy(alpha = 0.42f) else Color.White.copy(alpha = 0.9f)
                 Column(
                     modifier = Modifier.fillMaxSize()
                         .background(Brush.linearGradient(if (darkGlass) listOf(Color(0xFF080D18), Color(0xFF111A2B), Color(0xFF101522)) else listOf(Color(0xFFEAF3FF), Color(0xFFF7F1FF), Color(0xFFE8F7F7))))
-                        .padding(horizontal = 18.dp, vertical = 20.dp)
+                        .padding(horizontal = 18.dp, vertical = 18.dp)
+                        .verticalScroll(androidx.compose.foundation.rememberScrollState())
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 22.dp)) {
-                        Text("‹", fontSize = 34.sp, color = if (darkGlass) Color.White else Ink, modifier = Modifier.clickable { showSettings = false }.padding(end = 12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
+                        Text("‹", fontSize = 34.sp, color = primaryText, modifier = Modifier.clickable { showSettings = false }.padding(end = 12.dp))
                         Column {
-                            Text("Settings", fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = if (darkGlass) Color.White else Ink)
-                            Text("Customize your MitraChat", fontSize = 13.sp, color = if (darkGlass) Color(0xFFB7C4D9) else Muted)
+                            Text("Settings", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = primaryText)
+                            Text("Everything in one place", fontSize = 13.sp, color = secondaryText)
                         }
                     }
-                    Text("APPEARANCE", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (darkGlass) Color(0xFFB7C4D9) else Muted, modifier = Modifier.padding(start = 6.dp, bottom = 8.dp))
                     Card(
-                        modifier = Modifier.fillMaxWidth().border(1.dp, if (darkGlass) Color(0xFF9ABCE8).copy(alpha = 0.42f) else GlassBorder, RoundedCornerShape(22.dp)),
-                        shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(containerColor = if (darkGlass) Color(0xFF26364F).copy(alpha = 0.86f) else Color.White.copy(alpha = 0.58f))
+                        modifier = Modifier.fillMaxWidth().border(1.dp, outline, RoundedCornerShape(26.dp)),
+                        shape = RoundedCornerShape(26.dp),
+                        colors = CardDefaults.cardColors(containerColor = panel)
                     ) {
-                        Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Dark Liquid Glass", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (darkGlass) Color.White else Ink)
-                                Text(if (darkGlass) "Dark appearance is enabled" else "Light appearance is enabled", fontSize = 12.sp, color = if (darkGlass) Color(0xFFB7C4D9) else Muted)
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                            Text("APPEARANCE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = secondaryText, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
+                            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("◐", fontSize = 22.sp, color = primaryText, modifier = Modifier.padding(end = 14.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Dark Liquid Glass", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = primaryText)
+                                    Text(if (darkGlass) "Dark theme enabled" else "Light theme enabled", fontSize = 12.sp, color = secondaryText)
+                                }
+                                Switch(checked = darkGlass, onCheckedChange = {
+                                    darkGlass = it
+                                    activity.getSharedPreferences("mitra_settings", Context.MODE_PRIVATE).edit().putBoolean("dark_glass", it).apply()
+                                })
                             }
-                            Switch(checked = darkGlass, onCheckedChange = {
-                                darkGlass = it
-                                activity.getSharedPreferences("mitra_settings", Context.MODE_PRIVATE).edit().putBoolean("dark_glass", it).apply()
-                            })
-                        }
-                    }
-                    Spacer(Modifier.height(18.dp))
-                    Text("NOTIFICATIONS", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (darkGlass) Color(0xFFB7C4D9) else Muted, modifier = Modifier.padding(start = 6.dp, bottom = 8.dp))
-                    Card(
-                        modifier = Modifier.fillMaxWidth().border(1.dp, if (darkGlass) Color(0xFF9ABCE8).copy(alpha = 0.42f) else GlassBorder, RoundedCornerShape(22.dp)),
-                        shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(containerColor = if (darkGlass) Color(0xFF26364F).copy(alpha = 0.86f) else Color.White.copy(alpha = 0.58f))
-                    ) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text("Message notifications", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (darkGlass) Color.White else Ink)
-                            Text("Notification permission and alerts are managed by Android settings.", fontSize = 12.sp, color = if (darkGlass) Color(0xFFB7C4D9) else Muted)
-                            TextButton(onClick = {
+                            HorizontalDivider(color = outline.copy(alpha = 0.55f))
+                            Text("MESSAGING", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = secondaryText, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
+                            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("▤", fontSize = 22.sp, color = primaryText, modifier = Modifier.padding(end = 14.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Chat preferences", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = primaryText)
+                                    Text("Bubble and font customization", fontSize = 12.sp, color = secondaryText)
+                                }
+                                Text("Soon", fontSize = 11.sp, color = secondaryText)
+                            }
+                            HorizontalDivider(color = outline.copy(alpha = 0.55f))
+                            Text("ALERTS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = secondaryText, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
+                            Row(Modifier.fillMaxWidth().clickable {
                                 val intent = Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, activity.packageName)
                                 activity.startActivity(intent)
-                            }) { Text("Open notification settings") }
+                            }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("♢", fontSize = 22.sp, color = primaryText, modifier = Modifier.padding(end = 14.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Notifications", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = primaryText)
+                                    Text("Sound, alerts and Android notification controls", fontSize = 12.sp, color = secondaryText)
+                                }
+                                Text("›", fontSize = 24.sp, color = secondaryText)
+                            }
+                            HorizontalDivider(color = outline.copy(alpha = 0.55f))
+                            Text("PRIVACY & APP", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = secondaryText, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
+                            Row(Modifier.fillMaxWidth().clickable {
+                                activity.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + activity.packageName)))
+                            }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("⌑", fontSize = 22.sp, color = primaryText, modifier = Modifier.padding(end = 14.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("App permissions & privacy", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = primaryText)
+                                    Text("Review permissions and app access", fontSize = 12.sp, color = secondaryText)
+                                }
+                                Text("›", fontSize = 24.sp, color = secondaryText)
+                            }
+                            HorizontalDivider(color = outline.copy(alpha = 0.55f))
+                            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("✉", fontSize = 22.sp, color = primaryText, modifier = Modifier.padding(end = 14.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Default SMS status", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = primaryText)
+                                    Text(if (isDefault) "MitraChat is your default SMS app" else "MitraChat is not the default SMS app", fontSize = 12.sp, color = secondaryText)
+                                }
+                                Text(if (isDefault) "Active" else "Inactive", fontSize = 11.sp, color = if (isDefault) Color(0xFF45B987) else secondaryText)
+                            }
+                            HorizontalDivider(color = outline.copy(alpha = 0.55f))
+                            Text("ABOUT", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = secondaryText, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
+                            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("ⓘ", fontSize = 22.sp, color = primaryText, modifier = Modifier.padding(end = 14.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("MitraChat", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = primaryText)
+                                    Text("Version 1.0 • SMS messaging app", fontSize = 12.sp, color = secondaryText)
+                                }
+                            }
                         }
                     }
-                    Spacer(Modifier.height(18.dp))
-                    Text("ABOUT", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (darkGlass) Color(0xFFB7C4D9) else Muted, modifier = Modifier.padding(start = 6.dp, bottom = 8.dp))
-                    Card(
-                        modifier = Modifier.fillMaxWidth().border(1.dp, if (darkGlass) Color(0xFF9ABCE8).copy(alpha = 0.42f) else GlassBorder, RoundedCornerShape(22.dp)),
-                        shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(containerColor = if (darkGlass) Color(0xFF26364F).copy(alpha = 0.86f) else Color.White.copy(alpha = 0.58f))
-                    ) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text("MitraChat", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (darkGlass) Color.White else Ink)
-                            Text("Version 1.0 • SMS messaging app", fontSize = 12.sp, color = if (darkGlass) Color(0xFFB7C4D9) else Muted)
-                        }
-                    }
+                    Text("More customization options will be added here as they become available.", color = secondaryText, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp, top = 12.dp, bottom = 20.dp))
                 }
             }
         }

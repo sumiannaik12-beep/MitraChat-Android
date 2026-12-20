@@ -638,7 +638,7 @@ private fun MitraChatHome(activity: MainActivity) {
                             Spacer(Modifier.width(8.dp))
                             FilterChip(selected = showUnreadOnly, onClick = { showUnreadOnly = true }, label = { Text("Unread") })
                         }
-                        if (!isDefault) {
+                        if (!isDefault && internetConversations.isEmpty()) {
                             Text("MitraChat ko default SMS app banane par SMS conversations yahan dikhenge.", color = Muted, modifier = Modifier.padding(20.dp))
                         } else if (visibleItems.isEmpty() && internetConversations.isEmpty()) {
                             Text(if (showUnreadOnly) "No unread conversations." else "Abhi koi conversation nahi hai.", color = Muted, modifier = Modifier.padding(20.dp))
@@ -961,7 +961,7 @@ private fun MitraChatHome(activity: MainActivity) {
                 }
                 }
 
-            if (selectedAddress == null && !showSettings && selectedTab != "Chats") FloatingActionButton(
+            if (selectedAddress == null && selectedInternetConversationId == null && !showSettings && selectedTab != "Chats") FloatingActionButton(
                 onClick = { showActions = true },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 22.dp, bottom = 88.dp),
                 containerColor = Brand,
@@ -969,7 +969,7 @@ private fun MitraChatHome(activity: MainActivity) {
             ) {
                 Text("+", fontSize = 30.sp, fontWeight = FontWeight.Light)
             }
-            if (selectedAddress == null && !showSettings) {
+            if (selectedAddress == null && selectedInternetConversationId == null && !showSettings) {
                 val navBg = if (darkGlass) Color(0xFF1B2940).copy(alpha = 0.92f) else Color.White.copy(alpha = 0.78f)
                 val navText = if (darkGlass) Color(0xFFEAF2FF) else Ink
                 Row(

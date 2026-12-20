@@ -44,6 +44,7 @@ private val Brand = Color(0xFF176B87)
 private val Canvas = Color(0xFFF7F9FC)
 
 private data class SmsItem(
+    val id: Long,
     val address: String,
     val body: String,
     val date: Long,
@@ -58,13 +59,14 @@ private fun sendSmsWithStatus(context: Context, number: String, message: String,
         action = "com.mitrachat.app.SMS_SENT"
         data = messageUri
     }
-    val sentPendingIntent = PendingIntent.getBroadcast(
-        context,
-        (System.currentTimeMillis() % Int.MAX_VALUE).toInt(),
-        sentIntent,
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-    )
-    SmsManager.getDefault().sendTextMessage(number, null, message, sentPendingIntent, null)
+    val requestCode = (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
+    val sentPendingIntent = PendingIntent.getBroadcast(context, requestCode, sentIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    val deliveryIntent = Intent(context, SmsDeliveryReceiver::class.java).apply {
+        action = "com.mitrachat.app.SMS_DELIVERED"
+        data = messageUri
+    }
+    val deliveryPendingIntent = PendingIntent.getBroadcast(context, requestCode + 1, deliveryIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    SmsManager.getDefault().sendTextMessage(number, null, message, sentPendingIntent, deliveryPendingIntent)
 }
 
 class SmsSentReceiver : BroadcastReceiver() {
@@ -80,9 +82,39 @@ class SmsSentReceiver : BroadcastReceiver() {
     }
 }
 
+class SmsDeliveryReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val uri = intent.data?.toString() ?: return
+        val delivered = resultCode == android.app.Activity.RESULT_OK
+        context.getSharedPreferences("sms_delivery", Context.MODE_PRIVATE).edit().putBoolean(uri, delivered).apply()
+        context.sendBroadcast(Intent("com.mitrachat.app.DELIVERY_STATUS_CHANGED").setPackage(context.packageName))
+    }
+}
+
 class MainActivity : ComponentActivity() {
     var resumeTick by mutableIntStateOf(0)
         private set
+    var deliveryTick by mutableIntStateOf(0)
+        private set
+    private val deliveryStatusListener = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) { deliveryTick++ }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val filter = android.content.IntentFilter("com.mitrachat.app.DELIVERY_STATUS_CHANGED")
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(deliveryStatusListener, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(deliveryStatusListener, filter)
+        }
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(deliveryStatusListener)
+        super.onDestroy()
+    }
 
     override fun onResume() {
         super.onResume()
@@ -177,7 +209,7 @@ private fun loadAllContacts(context: Context): List<ContactItem> {
 private fun loadSms(context: Context): List<SmsItem> {
     if (!isDefaultSmsApp(context)) return emptyList()
     val result = mutableListOf<SmsItem>()
-    val projection = arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE, Telephony.Sms.READ)
+    val projection = arrayOf(Telephony.Sms._ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE, Telephony.Sms.READ)
     context.contentResolver.query(
         Telephony.Sms.CONTENT_URI,
         projection,
@@ -185,6 +217,7 @@ private fun loadSms(context: Context): List<SmsItem> {
         null,
         "${Telephony.Sms.DATE} DESC"
     )?.use { cursor ->
+        val idIndex = cursor.getColumnIndex(Telephony.Sms._ID)
         val addressIndex = cursor.getColumnIndex(Telephony.Sms.ADDRESS)
         val bodyIndex = cursor.getColumnIndex(Telephony.Sms.BODY)
         val dateIndex = cursor.getColumnIndex(Telephony.Sms.DATE)
@@ -193,6 +226,7 @@ private fun loadSms(context: Context): List<SmsItem> {
         while (cursor.moveToNext()) {
             result.add(
                 SmsItem(
+                    id = if (idIndex >= 0) cursor.getLong(idIndex) else -1L,
                     address = if (addressIndex >= 0) cursor.getString(addressIndex).orEmpty() else "Unknown",
                     body = if (bodyIndex >= 0) cursor.getString(bodyIndex).orEmpty() else "",
                     date = if (dateIndex >= 0) cursor.getLong(dateIndex) else 0L,
@@ -218,6 +252,7 @@ private fun MitraChatHome(activity: MainActivity) {
     var replyStatus by remember { mutableStateOf("") }
     var isDefault by remember { mutableStateOf(isDefaultSmsApp(activity)) }
     val resumeTick = activity.resumeTick
+    val deliveryTick = activity.deliveryTick
     var smsItems by remember { mutableStateOf(emptyList<SmsItem>()) }
     var contactNames by remember { mutableStateOf(emptyMap<String, String>()) }
     var inboxStatus by remember { mutableStateOf("Checking SMS access...") }
@@ -529,7 +564,14 @@ private fun MitraChatHome(activity: MainActivity) {
                                                 Spacer(Modifier.width(5.dp))
                                                 Text(
                                                     when (sms.type) {
-                                                        Telephony.Sms.MESSAGE_TYPE_SENT -> "✓ Sent"
+                                                        Telephony.Sms.MESSAGE_TYPE_SENT -> {
+                                                            val key = "content://sms/" + sms.id
+                                                            when {
+                                                                activity.getSharedPreferences("sms_delivery", Context.MODE_PRIVATE).getBoolean(key, false) -> "✓✓ Delivered"
+                                                                activity.getSharedPreferences("sms_delivery", Context.MODE_PRIVATE).contains(key) -> "✓ Sent"
+                                                                else -> "✓ Sent"
+                                                            }
+                                                        }
                                                         Telephony.Sms.MESSAGE_TYPE_FAILED -> "✕ Failed"
                                                         else -> "◷ Sending"
                                                     },

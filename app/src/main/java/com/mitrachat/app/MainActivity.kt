@@ -675,21 +675,6 @@ private fun MitraChatHome(activity: MainActivity) {
                 if (selectedAddress == null && selectedInternetConversationId == null && selectedTab == "Chats" && !showSettings) {
                     val accountSignedIn = FirebaseAuth.getInstance().currentUser != null
                     Column(Modifier.fillMaxSize()) {
-                        if (!accountSignedIn) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("All conversations", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                Text("Internet not signed in", color = Muted, fontSize = 11.sp)
-                            }
-                            Text(
-                                "SMS aur Internet chats ek hi list mein. Internet messaging setup agle step mein connect hogi.",
-                                color = if (darkGlass) Color(0xFFB7C4D9) else Muted,
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)
-                            )
-                        }
                         val visibleItems = remember(smsItems, showUnreadOnly, search, contactNames) {
                             smsItems
                                 .asSequence()

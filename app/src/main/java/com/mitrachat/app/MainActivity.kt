@@ -691,27 +691,58 @@ private fun MitraChatHome(activity: MainActivity) {
                         }
                     }
                     if (replyStatus.isNotBlank()) Text(replyStatus, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp))
-                    Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(value = replyText, onValueChange = { replyText = it }, modifier = Modifier.weight(1f), placeholder = { Text("Text message") }, shape = RoundedCornerShape(24.dp), maxLines = 4)
-                        Spacer(Modifier.width(8.dp))
-                        Button(onClick = {
-                            val text = replyText.trim()
-                            val number = selectedAddress.orEmpty()
-                            if (text.isNotBlank() && number.isNotBlank()) {
-                                try {
-                                    val values = ContentValues().apply {
-                                        put(Telephony.Sms.ADDRESS, number); put(Telephony.Sms.BODY, text)
-                                        put(Telephony.Sms.DATE, System.currentTimeMillis()); put(Telephony.Sms.READ, 1)
-                                        put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_QUEUED)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
+                            .background(
+                                if (darkGlass) Color(0xFF26364F).copy(alpha = 0.88f) else Color.White.copy(alpha = 0.76f),
+                                RoundedCornerShape(30.dp)
+                            )
+                            .border(1.dp, if (darkGlass) Color(0xFF9ABCE8).copy(alpha = 0.48f) else GlassBorder, RoundedCornerShape(30.dp))
+                            .padding(start = 8.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("+", color = if (darkGlass) Color(0xFFB9D8FF) else Brand, fontSize = 25.sp,
+                            modifier = Modifier.clickable { replyStatus = "Attachment options coming soon." }.padding(horizontal = 8.dp))
+                        OutlinedTextField(
+                            value = replyText,
+                            onValueChange = { replyText = it },
+                            modifier = Modifier.weight(1f),
+                            placeholder = { Text("Text message", color = if (darkGlass) Color(0xFFB7C4D9) else Muted) },
+                            shape = RoundedCornerShape(22.dp),
+                            maxLines = 4,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Color.Transparent,
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                cursorColor = Brand
+                            )
+                        )
+                        Box(
+                            modifier = Modifier.size(44.dp)
+                                .background(if (replyText.isNotBlank()) Brand else Brand.copy(alpha = 0.48f), CircleShape)
+                                .clickable(enabled = replyText.isNotBlank()) {
+                                    val text = replyText.trim()
+                                    val number = selectedAddress.orEmpty()
+                                    if (text.isNotBlank() && number.isNotBlank()) {
+                                        try {
+                                            val values = ContentValues().apply {
+                                                put(Telephony.Sms.ADDRESS, number); put(Telephony.Sms.BODY, text)
+                                                put(Telephony.Sms.DATE, System.currentTimeMillis()); put(Telephony.Sms.READ, 1)
+                                                put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_QUEUED)
+                                            }
+                                            val uri = activity.contentResolver.insert(Telephony.Sms.Outbox.CONTENT_URI, values)
+                                            markOutgoingMessage(activity, uri)
+                                            sendSmsWithStatus(activity, number, text, uri)
+                                            replyText = ""; replyStatus = ""
+                                            scope.launch { smsItems = withContext(Dispatchers.IO) { loadSms(activity) } }
+                                        } catch (error: Exception) { replyStatus = "SMS send nahi hua. SIM/network check karo." }
                                     }
-                                    val uri = activity.contentResolver.insert(Telephony.Sms.Outbox.CONTENT_URI, values)
-                                    markOutgoingMessage(activity, uri)
-                                    sendSmsWithStatus(activity, number, text, uri)
-                                    replyText = ""; replyStatus = ""
-                                    scope.launch { smsItems = withContext(Dispatchers.IO) { loadSms(activity) } }
-                                } catch (error: Exception) { replyStatus = "SMS send nahi hua. SIM/network check karo." }
-                            }
-                        }, enabled = replyText.isNotBlank()) { Text("Send") }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("➤", color = Color.White, fontSize = 19.sp)
+                        }
                     }
                 }
                 }

@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
 
 private val Ink = Color(0xFF202124)
 private val Muted = Color(0xFF687078)
@@ -370,6 +372,7 @@ private fun MitraChatHome(activity: MainActivity) {
     var internetPassword by remember { mutableStateOf("") }
     var internetConfirmPassword by remember { mutableStateOf("") }
     var internetAuthStatus by remember { mutableStateOf("") }
+    var internetAuthBusy by remember { mutableStateOf(false) }
     var showCompose by remember { mutableStateOf(false) }
     var phoneNumber by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
@@ -861,7 +864,7 @@ private fun MitraChatHome(activity: MainActivity) {
                         color = Muted
                     )
                     Text(
-                        "Account creation is a preview only. Secure account service is not connected yet; nothing will be registered or sent.",
+                        "No OTP: anyone could register a number they do not own. Do not use this for sensitive accounts.",
                         fontSize = 11.sp,
                         color = Brand
                     )
@@ -871,16 +874,72 @@ private fun MitraChatHome(activity: MainActivity) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    internetAuthStatus = when {
-                        internetPhone.isBlank() || internetPassword.isBlank() -> "Mobile number aur password bharo."
-                        internetRegisterMode && internetName.isBlank() -> "Apna naam bharo."
-                        internetRegisterMode && internetPassword != internetConfirmPassword -> "Dono password match nahi karte."
-                        internetPassword.length < 8 -> "Password kam se kam 8 characters ka rakho."
-                        else -> "Form ready hai. Secure backend connect hone ke baad account create/login chalega."
+                TextButton(
+                    enabled = !internetAuthBusy,
+                    onClick = {
+                        val digits = internetPhone.filter { it.isDigit() }
+                        val localNumber = when {
+                            digits.length == 12 && digits.startsWith("91") -> digits.drop(2)
+                            digits.length == 10 -> digits
+                            else -> ""
+                        }
+                        when {
+                            localNumber.isBlank() -> internetAuthStatus = "India ka valid 10-digit mobile number bharo."
+                            internetPassword.length < 8 -> internetAuthStatus = "Password kam se kam 8 characters ka rakho."
+                            internetRegisterMode && internetName.isBlank() -> internetAuthStatus = "Apna naam bharo."
+                            internetRegisterMode && internetPassword != internetConfirmPassword -> internetAuthStatus = "Dono password match nahi karte."
+                            else -> {
+                                internetAuthBusy = true
+                                internetAuthStatus = "Connecting securely..."
+                                val auth = FirebaseAuth.getInstance()
+                                val emailAlias = localNumber + "@users.mitrachat.app"
+                                if (internetRegisterMode) {
+                                    auth.createUserWithEmailAndPassword(emailAlias, internetPassword)
+                                        .addOnCompleteListener { task ->
+                                            if (task.isSuccessful) {
+                                                val user = auth.currentUser
+                                                if (user == null) {
+                                                    internetAuthStatus = "Account bana, lekin profile session nahi mila. Dobara login karo."
+                                                    internetAuthBusy = false
+                                                } else {
+                                                    val profile = hashMapOf(
+                                                        "uid" to user.uid,
+                                                        "name" to internetName.trim(),
+                                                        "phone" to "+91" + localNumber,
+                                                        "createdAt" to System.currentTimeMillis()
+                                                    )
+                                                    FirebaseFirestore.getInstance().collection("users")
+                                                        .document(user.uid).set(profile)
+                                                        .addOnSuccessListener {
+                                                            internetAuthStatus = "Account created! Welcome, " + internetName.trim() + ". Number verified nahi hai."
+                                                            internetAuthBusy = false
+                                                        }
+                                                        .addOnFailureListener { error ->
+                                                            internetAuthStatus = "Account bana, profile save nahi hua: " + (error.localizedMessage ?: "try again")
+                                                            internetAuthBusy = false
+                                                        }
+                                                }
+                                            } else {
+                                                internetAuthStatus = task.exception?.localizedMessage ?: "Account create nahi hua. Firebase setup check karo."
+                                                internetAuthBusy = false
+                                            }
+                                        }
+                                } else {
+                                    auth.signInWithEmailAndPassword(emailAlias, internetPassword)
+                                        .addOnCompleteListener { task ->
+                                            internetAuthStatus = if (task.isSuccessful) {
+                                                "Login successful! Welcome back."
+                                            } else {
+                                                task.exception?.localizedMessage ?: "Login nahi hua. Number/password check karo."
+                                            }
+                                            internetAuthBusy = false
+                                        }
+                                }
+                            }
+                        }
                     }
-                }) {
-                    Text(if (internetRegisterMode) "Create account" else "Login")
+                ) {
+                    Text(if (internetAuthBusy) "Please wait..." else if (internetRegisterMode) "Create account" else "Login")
                 }
             },
             dismissButton = {

@@ -725,7 +725,7 @@ private fun MitraChatHome(activity: MainActivity) {
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    listOf("Chats", "Contacts", "Settings").forEach { tab ->
+                    listOf("Chats", "SMS", "Contacts", "Settings").forEach { tab ->
                         Column(
                             modifier = Modifier.weight(1f).clickable {
                                 selectedTab = tab
@@ -738,7 +738,7 @@ private fun MitraChatHome(activity: MainActivity) {
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                when (tab) { "Chats" -> "◉"; "Contacts" -> "◎"; else -> "⚙" },
+                                when (tab) { "Chats" -> "◉"; "SMS" -> "✉"; "Contacts" -> "◎"; else -> "⚙" },
                                 color = if (selectedTab == tab) Brand else navText,
                                 fontSize = 19.sp
                             )

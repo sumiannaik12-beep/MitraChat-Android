@@ -517,7 +517,7 @@ private fun MitraChatHome(activity: MainActivity) {
                         }
                         Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
                             Text(selectedInternetPeerName, color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                            Text("MitraChat • Internet", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 12.sp)
+                            Text("MitraChat • Internet  ✓ Connected", color = Color(0xFF2386D8), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         }
                     } else if (selectedAddress != null) {
                         Text("‹", color = Ink, fontSize = 34.sp, modifier = Modifier.clickable { selectedAddress = null; replyText = ""; showContacts = false }.padding(end = 8.dp))
@@ -686,7 +686,11 @@ private fun MitraChatHome(activity: MainActivity) {
                                                 Text(conversation.peerName.take(1).uppercase(), color = Brand, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
                                             }
                                             Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                                                Text(conversation.peerName, color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(conversation.peerName, color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                                    Spacer(Modifier.width(5.dp))
+                                                    Text("✓", color = Color(0xFF2386D8), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                                }
                                                 Text(conversation.lastMessage.ifBlank { "Internet chat connected" }, color = Muted, fontSize = 13.sp, maxLines = 1)
                                             }
                                             Text("NET", color = Brand, fontSize = 10.sp, fontWeight = FontWeight.Bold)

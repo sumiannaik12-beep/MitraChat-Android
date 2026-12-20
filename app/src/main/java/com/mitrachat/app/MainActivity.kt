@@ -513,88 +513,60 @@ private fun MitraChatHome(activity: MainActivity) {
                 }
 
                 if (selectedAddress == null && selectedTab == "Chats" && !showSettings) {
+                    val accountSignedIn = FirebaseAuth.getInstance().currentUser != null
                     Column(Modifier.fillMaxSize()) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp).background(if (darkGlass) Color(0xFF26364F).copy(alpha = 0.72f) else Color.White.copy(alpha = 0.58f), RoundedCornerShape(22.dp)).padding(5.dp)) {
-                            listOf("Internet", "SMS").forEach { category ->
-                                Box(Modifier.weight(1f).clip(RoundedCornerShape(17.dp)).background(if (chatCategory == category) Brand.copy(alpha = 0.16f) else Color.Transparent).clickable { chatCategory = category }.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
-                                    Text(category, color = if (chatCategory == category) Brand else if (darkGlass) Color(0xFFEAF2FF) else Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                }
-                            }
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("All conversations", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Text(if (accountSignedIn) "Internet ready" else "Internet not signed in", color = if (accountSignedIn) Color(0xFF1B9B72) else Muted, fontSize = 11.sp)
                         }
-                        if (chatCategory == "SMS") {
-                            Text(if (isDefault) "SMS messages" else "Ready to set up", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 22.dp, top = 12.dp, bottom = 8.dp))
-                            Text(inboxStatus, color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp))
-                            val visibleItems = smsItems.filter { (!showUnreadOnly || (it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && !it.read)) && (it.address.contains(search, ignoreCase = true) || it.body.contains(search, ignoreCase = true) || (contactNames[it.address]?.contains(search, ignoreCase = true) == true)) }
-                            if (isDefault && visibleItems.isEmpty()) {
-                                Text(if (showUnreadOnly) "No unread SMS found." else "No matching SMS found.", color = Muted, modifier = Modifier.padding(22.dp))
-                            } else if (isDefault) {
-                                LazyColumn(modifier = Modifier.weight(1f)) {
-                                    items(visibleItems) { sms -> SmsRow(sms, contactNames[sms.address], darkGlass) {
+                        Text(
+                            "SMS aur Internet chats ek hi list mein. Internet messaging abhi setup ke agle step mein connect hogi.",
+                            color = if (darkGlass) Color(0xFFB7C4D9) else Muted,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)
+                        )
+                        val visibleItems = smsItems
+                            .filter { (!showUnreadOnly || (it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && !it.read)) &&
+                                (it.address.contains(search, ignoreCase = true) || it.body.contains(search, ignoreCase = true) ||
+                                    (contactNames[it.address]?.contains(search, ignoreCase = true) == true)) }
+                            .groupBy { it.address }
+                            .values
+                            .mapNotNull { thread -> thread.maxByOrNull { it.date } }
+                            .sortedByDescending { it.date }
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            FilterChip(selected = !showUnreadOnly, onClick = { showUnreadOnly = false }, label = { Text("All") })
+                            Spacer(Modifier.width(8.dp))
+                            FilterChip(selected = showUnreadOnly, onClick = { showUnreadOnly = true }, label = { Text("Unread") })
+                        }
+                        if (!isDefault) {
+                            Text("MitraChat ko default SMS app banane par SMS conversations yahan dikhenge.", color = Muted, modifier = Modifier.padding(20.dp))
+                        } else if (visibleItems.isEmpty()) {
+                            Text(if (showUnreadOnly) "No unread conversations." else "Abhi koi conversation nahi hai.", color = Muted, modifier = Modifier.padding(20.dp))
+                        } else {
+                            LazyColumn(modifier = Modifier.weight(1f)) {
+                                items(visibleItems) { sms ->
+                                    SmsRow(sms, contactNames[sms.address], darkGlass) {
                                         selectedAddress = sms.address
                                         replyStatus = ""
+                                        replyText = ""
                                         scope.launch {
                                             withContext(Dispatchers.IO) {
                                                 val values = ContentValues().apply { put(Telephony.Sms.READ, 1) }
-                                                activity.contentResolver.update(Telephony.Sms.CONTENT_URI, values, "${Telephony.Sms.ADDRESS} = ? AND ${Telephony.Sms.READ} = 0", arrayOf(sms.address))
+                                                activity.contentResolver.update(
+                                                    Telephony.Sms.CONTENT_URI,
+                                                    values,
+                                                    "${Telephony.Sms.ADDRESS} = ? AND ${Telephony.Sms.READ} = 0",
+                                                    arrayOf(sms.address)
+                                                )
                                             }
                                             smsItems = withContext(Dispatchers.IO) { loadSms(activity) }
                                         }
-                                    } }
-                                }
-                            }
-                        } else {
-                    val accountSignedIn = FirebaseAuth.getInstance().currentUser != null
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp).padding(bottom = 94.dp)
-                            .verticalScroll(androidx.compose.foundation.rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Card(
-                            modifier = Modifier.fillMaxWidth().border(1.dp, GlassBorder, RoundedCornerShape(30.dp)),
-                            shape = RoundedCornerShape(30.dp),
-                            colors = CardDefaults.cardColors(containerColor = if (darkGlass) Color(0xFF26364F).copy(alpha = 0.72f) else Color.White.copy(alpha = 0.58f))
-                        ) {
-                            Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("YOUR PRIVATE SPACE", color = if (darkGlass) Color(0xFFB7C4D9) else Brand, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text("Stay close.\nChat freely.", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold)
-                                Text("MitraChat brings your internet conversations and regular SMS together.", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 14.sp)
-                                Surface(
-                                    color = if (accountSignedIn) Color(0xFF1B9B72).copy(alpha = 0.14f) else Color(0xFFD08A24).copy(alpha = 0.14f),
-                                    shape = RoundedCornerShape(18.dp)
-                                ) {
-                                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Box(Modifier.size(9.dp).background(if (accountSignedIn) Color(0xFF1B9B72) else Color(0xFFD08A24), CircleShape))
-                                        Spacer(Modifier.width(9.dp))
-                                        Text(if (accountSignedIn) "Internet account signed in" else "Sign in to your Internet Chat account", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                     }
                                 }
                             }
-                        }
-                        Row(Modifier.fillMaxWidth()) {
-                            Card(
-                                modifier = Modifier.fillMaxWidth().clickable { selectedTab = "Contacts"; showContacts = true; if (!contactsGranted) contactsPermissionLauncher.launch(android.Manifest.permission.READ_CONTACTS) },
-                                shape = RoundedCornerShape(24.dp),
-                                colors = CardDefaults.cardColors(containerColor = if (darkGlass) Color(0xFF26364F).copy(alpha = 0.68f) else Color.White.copy(alpha = 0.62f))
-                            ) {
-                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text("◎", fontSize = 24.sp, color = Brand)
-                                    Text("Contacts", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                                    Text("${allContacts.size} saved", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 12.sp)
-                                }
-                            }
-                        }
-                        Card(
-                            modifier = Modifier.fillMaxWidth().border(1.dp, GlassBorder, RoundedCornerShape(26.dp)),
-                            shape = RoundedCornerShape(26.dp),
-                            colors = CardDefaults.cardColors(containerColor = if (darkGlass) Color(0xFF1B2940).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.48f))
-                        ) {
-                            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("INTERNET CHATS", color = if (darkGlass) Color(0xFFB7C4D9) else Brand, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text("No conversations yet", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Your real-time chat list will appear here when internet messaging is connected. Your account is ready; message delivery is the next build step.", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 13.sp)
-                            }
-                        }
-                    }
                         }
                     }
                 } else if (selectedAddress == null) {

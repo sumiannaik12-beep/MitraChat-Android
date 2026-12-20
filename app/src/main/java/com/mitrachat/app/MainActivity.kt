@@ -250,6 +250,27 @@ private fun loadAllContacts(context: Context): List<ContactItem> {
     return contacts.values.toList()
 }
 
+private fun sameSmsAddress(first: String, second: String): Boolean {
+    val a = PhoneNumberUtils.normalizeNumber(first)
+    val b = PhoneNumberUtils.normalizeNumber(second)
+    if (a.isBlank() || b.isBlank()) return false
+    if (a == b) return true
+
+    fun indianNationalNumber(value: String): String? {
+        val digits = value.filter { it.isDigit() }
+        return when {
+            digits.length == 10 -> digits
+            digits.length == 11 && digits.startsWith("0") -> digits.drop(1)
+            digits.length == 12 && digits.startsWith("91") -> digits.drop(2)
+            else -> null
+        }
+    }
+
+    val firstNational = indianNationalNumber(a) ?: return false
+    val secondNational = indianNationalNumber(b) ?: return false
+    return firstNational == secondNational
+}
+
 private fun loadSms(context: Context): List<SmsItem> {
     if (!isDefaultSmsApp(context)) return emptyList()
     val result = mutableListOf<SmsItem>()
@@ -923,7 +944,7 @@ private fun MitraChatHome(activity: MainActivity) {
                     }
                 } else {
                     val threadItems = remember(smsItems, selectedAddress) {
-                        smsItems.filter { sms -> PhoneNumberUtils.compare(sms.address, selectedAddress.orEmpty()) }.sortedBy { it.date }
+                        smsItems.filter { sms -> sameSmsAddress(sms.address, selectedAddress.orEmpty()) }.sortedBy { it.date }
                     }
                     LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().background((if (darkGlass) Color(0xFF0E1727) else Color.White).copy(alpha = 0.20f), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).padding(horizontal = 12.dp)) {
                         itemsIndexed(threadItems, key = { _, sms -> sms.id }) { index, sms ->

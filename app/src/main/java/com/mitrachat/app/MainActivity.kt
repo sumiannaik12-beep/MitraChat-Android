@@ -64,6 +64,21 @@ private data class SmsItem(
 
 private data class ContactItem(val name: String, val number: String)
 
+private data class InternetConversationItem(
+    val id: String,
+    val peerUid: String,
+    val peerName: String,
+    val lastMessage: String,
+    val lastMessageAt: Long
+)
+
+private data class InternetMessageItem(
+    val id: String,
+    val senderUid: String,
+    val text: String,
+    val sentAt: Long
+)
+
 private fun markOutgoingMessage(context: Context, messageUri: Uri?) {
     val id = messageUri?.lastPathSegment ?: return
     context.getSharedPreferences("outgoing_sms", Context.MODE_PRIVATE)
@@ -274,6 +289,10 @@ private fun MitraChatHome(activity: MainActivity) {
     var showDefaultPrompt by remember { mutableStateOf(!isDefaultSmsApp(activity)) }
     var allContacts by remember { mutableStateOf(emptyList<ContactItem>()) }
     var selectedAddress by remember { mutableStateOf<String?>(null) }
+    var selectedInternetConversationId by remember { mutableStateOf<String?>(null) }
+    var selectedInternetPeerName by remember { mutableStateOf("") }
+    var internetConversations by remember { mutableStateOf(emptyList<InternetConversationItem>()) }
+    var internetMessages by remember { mutableStateOf(emptyList<InternetMessageItem>()) }
     var replyText by remember { mutableStateOf("") }
     var replyStatus by remember { mutableStateOf("") }
     var isDefault by remember { mutableStateOf(isDefaultSmsApp(activity)) }
@@ -284,6 +303,59 @@ private fun MitraChatHome(activity: MainActivity) {
     var inboxStatus by remember { mutableStateOf("Checking SMS access...") }
     var permissionRefresh by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
+    val signedInUid = FirebaseAuth.getInstance().currentUser?.uid
+    DisposableEffect(signedInUid) {
+        if (signedInUid == null) {
+            internetConversations = emptyList()
+            onDispose { }
+        } else {
+            val registration = FirebaseFirestore.getInstance().collection("conversations")
+                .whereArrayContains("participants", signedInUid)
+                .addSnapshotListener { snapshot, error ->
+                    if (error == null && snapshot != null) {
+                        internetConversations = snapshot.documents.mapNotNull { doc ->
+                            val participants = doc.get("participants") as? List<*> ?: return@mapNotNull null
+                            val peerUid = participants.filterIsInstance<String>().firstOrNull { it != signedInUid } ?: return@mapNotNull null
+                            val names = doc.get("participantNames") as? Map<*, *>
+                            InternetConversationItem(
+                                id = doc.id,
+                                peerUid = peerUid,
+                                peerName = names?.get(peerUid) as? String ?: "MitraChat contact",
+                                lastMessage = doc.getString("lastMessage").orEmpty(),
+                                lastMessageAt = doc.getTimestamp("lastMessageAt")?.toDate()?.time ?: 0L
+                            )
+                        }.sortedByDescending { it.lastMessageAt }
+                    }
+                }
+            onDispose { registration.remove() }
+        }
+    }
+
+    DisposableEffect(selectedInternetConversationId) {
+        val conversationId = selectedInternetConversationId
+        if (conversationId == null || signedInUid == null) {
+            internetMessages = emptyList()
+            onDispose { }
+        } else {
+            val registration = FirebaseFirestore.getInstance().collection("conversations")
+                .document(conversationId).collection("messages")
+                .orderBy("createdAt")
+                .addSnapshotListener { snapshot, error ->
+                    if (error == null && snapshot != null) {
+                        internetMessages = snapshot.documents.map { doc ->
+                            InternetMessageItem(
+                                id = doc.id,
+                                senderUid = doc.getString("senderId").orEmpty(),
+                                text = doc.getString("text").orEmpty(),
+                                sentAt = doc.getTimestamp("createdAt")?.toDate()?.time ?: System.currentTimeMillis()
+                            )
+                        }
+                    }
+                }
+            onDispose { registration.remove() }
+        }
+    }
+
 
     val requiredSmsPermissions = arrayOf(
         android.Manifest.permission.READ_SMS,
@@ -428,7 +500,19 @@ private fun MitraChatHome(activity: MainActivity) {
                         .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (selectedAddress != null) {
+                    if (selectedInternetConversationId != null) {
+                        Text("‹", color = Ink, fontSize = 34.sp, modifier = Modifier.clickable { selectedInternetConversationId = null; selectedInternetPeerName = ""; replyText = "" }.padding(end = 8.dp))
+                        Box(
+                            modifier = Modifier.size(44.dp).background(Brush.linearGradient(listOf(Color(0xFFD7E9FF), Color(0xFFEADFFF))), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(selectedInternetPeerName.take(1).uppercase(), color = Brand, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(selectedInternetPeerName, color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                            Text("MitraChat • Internet", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 12.sp)
+                        }
+                    } else if (selectedAddress != null) {
                         Text("‹", color = Ink, fontSize = 34.sp, modifier = Modifier.clickable { selectedAddress = null; replyText = ""; showContacts = false }.padding(end = 8.dp))
                         Box(
                             modifier = Modifier.size(44.dp).background(Brush.linearGradient(listOf(Color(0xFFD7E9FF), Color(0xFFEADFFF))), CircleShape),
@@ -487,7 +571,7 @@ private fun MitraChatHome(activity: MainActivity) {
                     }
                 }
 
-                if (selectedAddress == null && selectedTab != "Chats" && !showSettings) {
+                if (selectedAddress == null && selectedInternetConversationId == null && selectedTab != "Chats" && !showSettings) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         TextField(
                             value = search,
@@ -520,7 +604,7 @@ private fun MitraChatHome(activity: MainActivity) {
                     }
                 }
 
-                if (selectedAddress == null && selectedTab == "Chats" && !showSettings) {
+                if (selectedAddress == null && selectedInternetConversationId == null && selectedTab == "Chats" && !showSettings) {
                     val accountSignedIn = FirebaseAuth.getInstance().currentUser != null
                     Column(Modifier.fillMaxSize()) {
                         if (!accountSignedIn) {
@@ -556,11 +640,38 @@ private fun MitraChatHome(activity: MainActivity) {
                         }
                         if (!isDefault) {
                             Text("MitraChat ko default SMS app banane par SMS conversations yahan dikhenge.", color = Muted, modifier = Modifier.padding(20.dp))
-                        } else if (visibleItems.isEmpty()) {
+                        } else if (visibleItems.isEmpty() && internetConversations.isEmpty()) {
                             Text(if (showUnreadOnly) "No unread conversations." else "Abhi koi conversation nahi hai.", color = Muted, modifier = Modifier.padding(20.dp))
                         } else {
                             LazyColumn(modifier = Modifier.weight(1f)) {
-                                items(visibleItems, key = { it.address }) { sms ->
+                                items(internetConversations.filter { it.peerName.contains(search, true) || it.lastMessage.contains(search, true) || search.isBlank() }, key = { "internet_" + it.id }) { conversation ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)
+                                            .background(
+                                                Brush.linearGradient(if (darkGlass) listOf(Color(0xFF293A54).copy(alpha = 0.88f), Color(0xFF18263B).copy(alpha = 0.76f)) else listOf(Color.White.copy(alpha = 0.76f), Color(0xFFDCEBFA).copy(alpha = 0.34f))),
+                                                RoundedCornerShape(24.dp)
+                                            )
+                                            .border(1.dp, if (darkGlass) Color(0xFF9ABCE8).copy(alpha = 0.42f) else GlassBorder, RoundedCornerShape(24.dp))
+                                            .clickable {
+                                                selectedInternetConversationId = conversation.id
+                                                selectedInternetPeerName = conversation.peerName
+                                                selectedAddress = null
+                                                replyText = ""
+                                                replyStatus = ""
+                                            }.padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(Modifier.size(54.dp).background(if (darkGlass) Color(0xFF344968) else Color(0xFFDCE8EF), CircleShape), contentAlignment = Alignment.Center) {
+                                            Text(conversation.peerName.take(1).uppercase(), color = Brand, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                                            Text(conversation.peerName, color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                            Text(conversation.lastMessage.ifBlank { "Internet chat connected" }, color = Muted, fontSize = 13.sp, maxLines = 1)
+                                        }
+                                        Text("NET", color = Brand, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                items(visibleItems, key = { "sms_" + it.address }) { sms ->
                                     SmsRow(sms, contactNames[sms.address], darkGlass) {
                                         selectedAddress = sms.address
                                         replyStatus = ""
@@ -582,7 +693,7 @@ private fun MitraChatHome(activity: MainActivity) {
                             }
                         }
                     }
-                } else if (selectedAddress == null) {
+                } else if (selectedAddress == null && selectedInternetConversationId == null) {
                     if (showContacts || selectedTab == "Contacts") {
                         Text("Saved contacts • ${allContacts.size}", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 22.dp, top = 18.dp, bottom = 10.dp))
                         val visibleContacts = remember(allContacts, search) {
@@ -647,6 +758,94 @@ private fun MitraChatHome(activity: MainActivity) {
                                 } }
                             }
                         }
+                    }
+                } else if (selectedInternetConversationId != null) {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxWidth()
+                            .background((if (darkGlass) Color(0xFF0E1727) else Color.White).copy(alpha = 0.20f), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                            .padding(horizontal = 12.dp)
+                    ) {
+                        items(internetMessages, key = { it.id }) { msg ->
+                            val outgoing = msg.senderUid == signedInUid
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                horizontalArrangement = if (outgoing) Arrangement.End else Arrangement.Start
+                            ) {
+                                Surface(
+                                    color = if (darkGlass) {
+                                        if (outgoing) Color(0xFF244A70).copy(alpha = 0.88f) else Color(0xFF263247).copy(alpha = 0.88f)
+                                    } else if (outgoing) GlassBlue else GlassSurface,
+                                    shape = RoundedCornerShape(18.dp),
+                                    modifier = Modifier.widthIn(max = 300.dp)
+                                        .border(1.dp, if (darkGlass) Color(0xFF9ABCE8).copy(alpha = 0.42f) else GlassBorder, RoundedCornerShape(18.dp))
+                                ) {
+                                    Column(Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) {
+                                        Text(msg.text, color = if (darkGlass) Color(0xFFF1F5FC) else Ink, fontSize = 15.sp)
+                                        Text(
+                                            java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault()).format(java.util.Date(msg.sentAt)),
+                                            color = if (darkGlass) Color(0xFFB7C4D9) else Muted,
+                                            fontSize = 10.sp,
+                                            modifier = Modifier.align(Alignment.End)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (replyStatus.isNotBlank()) Text(replyStatus, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
+                            .background(if (darkGlass) Color(0xFF26364F).copy(alpha = 0.88f) else Color.White.copy(alpha = 0.76f), RoundedCornerShape(30.dp))
+                            .border(1.dp, if (darkGlass) Color(0xFF9ABCE8).copy(alpha = 0.48f) else GlassBorder, RoundedCornerShape(30.dp))
+                            .padding(start = 8.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = replyText,
+                            onValueChange = { replyText = it },
+                            modifier = Modifier.weight(1f),
+                            placeholder = { Text("Internet message", color = if (darkGlass) Color(0xFFB7C4D9) else Muted) },
+                            shape = RoundedCornerShape(22.dp),
+                            maxLines = 4,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Color.Transparent,
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                cursorColor = Brand
+                            )
+                        )
+                        Box(
+                            modifier = Modifier.size(44.dp)
+                                .background(if (replyText.isNotBlank()) Brand else Brand.copy(alpha = 0.48f), CircleShape)
+                                .clickable(enabled = replyText.isNotBlank()) {
+                                    val textToSend = replyText.trim()
+                                    val uid = FirebaseAuth.getInstance().currentUser?.uid
+                                    val conversationId = selectedInternetConversationId
+                                    if (uid != null && conversationId != null && textToSend.isNotBlank()) {
+                                        replyText = ""
+                                        replyStatus = "Sending..."
+                                        val db = FirebaseFirestore.getInstance()
+                                        val conversationRef = db.collection("conversations").document(conversationId)
+                                        val messageRef = conversationRef.collection("messages").document()
+                                        val batch = db.batch()
+                                        batch.set(messageRef, mapOf(
+                                            "senderId" to uid,
+                                            "text" to textToSend,
+                                            "createdAt" to FieldValue.serverTimestamp(),
+                                            "type" to "text"
+                                        ))
+                                        batch.update(conversationRef, mapOf(
+                                            "lastMessage" to textToSend,
+                                            "lastMessageAt" to FieldValue.serverTimestamp()
+                                        ))
+                                        batch.commit()
+                                            .addOnSuccessListener { replyStatus = "" }
+                                            .addOnFailureListener { error -> replyStatus = error.localizedMessage ?: "Message send nahi hua." }
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) { Text("➤", color = Color.White, fontSize = 19.sp) }
                     }
                 } else {
                     val threadItems = remember(smsItems, selectedAddress) {
@@ -786,6 +985,7 @@ private fun MitraChatHome(activity: MainActivity) {
                             modifier = Modifier.weight(1f).clickable {
                                 selectedTab = tab
                                 selectedAddress = null
+                                selectedInternetConversationId = null
                                 replyText = ""
                                 showContacts = tab == "Contacts"
                                 showSettings = tab == "Settings"

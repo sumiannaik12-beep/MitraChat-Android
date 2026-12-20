@@ -54,6 +54,20 @@ private data class SmsItem(
 
 private data class ContactItem(val name: String, val number: String)
 
+private fun markOutgoingMessage(context: Context, messageUri: Uri?) {
+    val id = messageUri?.lastPathSegment ?: return
+    context.getSharedPreferences("outgoing_sms", Context.MODE_PRIVATE)
+        .edit().putBoolean(id, true).apply()
+}
+
+private fun isOutgoingMessage(context: Context, sms: SmsItem): Boolean {
+    return sms.type == Telephony.Sms.MESSAGE_TYPE_SENT ||
+        sms.type == Telephony.Sms.MESSAGE_TYPE_QUEUED ||
+        sms.type == Telephony.Sms.MESSAGE_TYPE_OUTBOX ||
+        context.getSharedPreferences("outgoing_sms", Context.MODE_PRIVATE)
+            .getBoolean(sms.id.toString(), false)
+}
+
 private fun sendSmsWithStatus(context: Context, number: String, message: String, messageUri: Uri?) {
     val sentIntent = Intent(context, SmsSentReceiver::class.java).apply {
         action = "com.mitrachat.app.SMS_SENT"
@@ -532,7 +546,7 @@ private fun MitraChatHome(activity: MainActivity) {
                     val threadItems = smsItems.filter { sms -> PhoneNumberUtils.compare(sms.address, selectedAddress.orEmpty()) }.sortedBy { it.date }
                     LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().background(Color(0xFFF1F4F8)).padding(horizontal = 12.dp)) {
                         itemsIndexed(threadItems) { index, sms ->
-                            val outgoing = sms.type == Telephony.Sms.MESSAGE_TYPE_SENT || sms.type == Telephony.Sms.MESSAGE_TYPE_QUEUED || sms.type == Telephony.Sms.MESSAGE_TYPE_OUTBOX
+                            val outgoing = isOutgoingMessage(activity, sms)
                             val dateFormat = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.getDefault())
                             val dayFormat = java.text.SimpleDateFormat("EEE, dd MMM", java.util.Locale.getDefault())
                             val showDay = index == 0 || dateFormat.format(java.util.Date(threadItems[index - 1].date)) != dateFormat.format(java.util.Date(sms.date))
@@ -598,6 +612,7 @@ private fun MitraChatHome(activity: MainActivity) {
                                         put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_QUEUED)
                                     }
                                     val uri = activity.contentResolver.insert(Telephony.Sms.Outbox.CONTENT_URI, values)
+                                    markOutgoingMessage(activity, uri)
                                     sendSmsWithStatus(activity, number, text, uri)
                                     replyText = ""; replyStatus = ""
                                     scope.launch { smsItems = withContext(Dispatchers.IO) { loadSms(activity) } }
@@ -703,6 +718,7 @@ private fun MitraChatHome(activity: MainActivity) {
                                 put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_QUEUED)
                             }
                             val uri = activity.contentResolver.insert(Telephony.Sms.Outbox.CONTENT_URI, values)
+                            markOutgoingMessage(activity, uri)
                             sendSmsWithStatus(activity, number, text, uri)
                             scope.launch {
                                 smsItems = withContext(Dispatchers.IO) { loadSms(activity) }

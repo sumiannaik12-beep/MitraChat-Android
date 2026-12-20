@@ -532,14 +532,17 @@ private fun MitraChatHome(activity: MainActivity) {
                                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)
                             )
                         }
-                        val visibleItems = smsItems
-                            .filter { (!showUnreadOnly || (it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && !it.read)) &&
-                                (it.address.contains(search, ignoreCase = true) || it.body.contains(search, ignoreCase = true) ||
-                                    (contactNames[it.address]?.contains(search, ignoreCase = true) == true)) }
-                            .groupBy { it.address }
-                            .values
-                            .mapNotNull { thread -> thread.maxByOrNull { it.date } }
-                            .sortedByDescending { it.date }
+                        val visibleItems = remember(smsItems, showUnreadOnly, search, contactNames) {
+                            smsItems
+                                .asSequence()
+                                .filter { (!showUnreadOnly || (it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && !it.read)) &&
+                                    (it.address.contains(search, ignoreCase = true) || it.body.contains(search, ignoreCase = true) ||
+                                        (contactNames[it.address]?.contains(search, ignoreCase = true) == true)) }
+                                .groupBy { it.address }
+                                .values
+                                .mapNotNull { thread -> thread.maxByOrNull { it.date } }
+                                .sortedByDescending { it.date }
+                        }
                         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             FilterChip(selected = !showUnreadOnly, onClick = { showUnreadOnly = false }, label = { Text("All") })
                             Spacer(Modifier.width(8.dp))
@@ -551,7 +554,7 @@ private fun MitraChatHome(activity: MainActivity) {
                             Text(if (showUnreadOnly) "No unread conversations." else "Abhi koi conversation nahi hai.", color = Muted, modifier = Modifier.padding(20.dp))
                         } else {
                             LazyColumn(modifier = Modifier.weight(1f)) {
-                                items(visibleItems) { sms ->
+                                items(visibleItems, key = { it.address }) { sms ->
                                     SmsRow(sms, contactNames[sms.address], darkGlass) {
                                         selectedAddress = sms.address
                                         replyStatus = ""
@@ -585,7 +588,7 @@ private fun MitraChatHome(activity: MainActivity) {
                             Text(if (search.isBlank()) "No saved contacts found." else "No matching contacts found.", color = Muted, modifier = Modifier.padding(22.dp))
                         } else {
                             LazyColumn(modifier = Modifier.fillMaxSize()) {
-                                items(visibleContacts) { contact ->
+                                items(visibleContacts, key = { it.number }) { contact ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth().clickable {
                                             selectedAddress = contact.number
@@ -638,7 +641,7 @@ private fun MitraChatHome(activity: MainActivity) {
                 } else {
                     val threadItems = smsItems.filter { sms -> PhoneNumberUtils.compare(sms.address, selectedAddress.orEmpty()) }.sortedBy { it.date }
                     LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().background((if (darkGlass) Color(0xFF0E1727) else Color.White).copy(alpha = 0.20f), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).padding(horizontal = 12.dp)) {
-                        itemsIndexed(threadItems) { index, sms ->
+                        itemsIndexed(threadItems, key = { _, sms -> sms.id }) { index, sms ->
                             val outgoing = isOutgoingMessage(activity, sms)
                             val dateFormat = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.getDefault())
                             val dayFormat = java.text.SimpleDateFormat("EEE, dd MMM", java.util.Locale.getDefault())

@@ -449,18 +449,12 @@ private fun MitraChatHome(activity: MainActivity) {
         }
     }
     var showInternetAuth by remember { mutableStateOf(false) }
-    var internetRegisterMode by remember { mutableStateOf(true) }
-    var internetName by remember { mutableStateOf("") }
     var internetPhone by remember { mutableStateOf("") }
-    var internetPassword by remember { mutableStateOf("") }
-    var internetConfirmPassword by remember { mutableStateOf("") }
+    var otpCode by remember { mutableStateOf("") }
+    var phoneVerificationId by remember { mutableStateOf<String?>(null) }
+    var phoneResendToken by remember { mutableStateOf<com.google.firebase.auth.PhoneAuthProvider.ForceResendingToken?>(null) }
     var internetAuthStatus by remember { mutableStateOf("") }
     var internetAuthBusy by remember { mutableStateOf(false) }
-    var showInviteDialog by remember { mutableStateOf(false) }
-    var inviteCode by remember { mutableStateOf("") }
-    var inviteInput by remember { mutableStateOf("") }
-    var inviteStatus by remember { mutableStateOf("") }
-    var inviteBusy by remember { mutableStateOf(false) }
     var showCompose by remember { mutableStateOf(false) }
     var phoneNumber by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
@@ -1163,16 +1157,6 @@ private fun MitraChatHome(activity: MainActivity) {
                     }, modifier = Modifier.fillMaxWidth()) { Text("Internet Chat") }
                     TextButton(onClick = {
                         showActions = false
-                        if (FirebaseAuth.getInstance().currentUser == null) {
-                            showInternetAuth = true
-                            internetAuthStatus = "Pehle apne MitraChat account mein login karo."
-                        } else {
-                            showInviteDialog = true
-                            inviteStatus = ""
-                        }
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Invite / join Internet Chat") }
-                    TextButton(onClick = {
-                        showActions = false
                         showContacts = false
                         search = ""
                         phoneNumber = ""
@@ -1190,64 +1174,38 @@ private fun MitraChatHome(activity: MainActivity) {
 
     if (showInternetAuth) {
         AlertDialog(
-            onDismissRequest = { showInternetAuth = false },
-            title = { Text("MitraChat Internet") },
+            onDismissRequest = { if (!internetAuthBusy) showInternetAuth = false },
+            title = { Text("MitraChat • Phone verification") },
             text = {
                 Column(
-                    modifier = Modifier.heightIn(max = 470.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                    modifier = Modifier.heightIn(max = 420.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Free internet messaging between MitraChat users", fontSize = 13.sp, color = Muted)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { internetRegisterMode = true; internetAuthStatus = "" }) {
-                            Text("Create account", fontWeight = if (internetRegisterMode) FontWeight.Bold else FontWeight.Normal)
-                        }
-                        TextButton(onClick = { internetRegisterMode = false; internetAuthStatus = "" }) {
-                            Text("Login", fontWeight = if (!internetRegisterMode) FontWeight.Bold else FontWeight.Normal)
-                        }
-                    }
-                    if (internetRegisterMode) {
-                        OutlinedTextField(
-                            value = internetName,
-                            onValueChange = { internetName = it },
-                            label = { Text("Your name") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
+                    Text("Apne mobile number par OTP lekar secure login karo.", fontSize = 13.sp, color = Muted)
                     OutlinedTextField(
                         value = internetPhone,
-                        onValueChange = { internetPhone = it.filter { ch -> ch.isDigit() || ch == '+' }.take(16) },
+                        onValueChange = {
+                            internetPhone = it.filter { ch -> ch.isDigit() || ch == '+' }.take(16)
+                            phoneVerificationId = null
+                            otpCode = ""
+                            phoneResendToken = null
+                        },
                         label = { Text("Mobile number") },
+                        placeholder = { Text("+91 98765 43210") },
                         singleLine = true,
+                        enabled = phoneVerificationId == null && !internetAuthBusy,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
-                        value = internetPassword,
-                        onValueChange = { internetPassword = it },
-                        label = { Text("Password") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    if (internetRegisterMode) {
+                    if (phoneVerificationId != null) {
                         OutlinedTextField(
-                            value = internetConfirmPassword,
-                            onValueChange = { internetConfirmPassword = it },
-                            label = { Text("Confirm password") },
+                            value = otpCode,
+                            onValueChange = { otpCode = it.filter(Char::isDigit).take(6) },
+                            label = { Text("6-digit OTP") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
+                        Text("OTP SMS se aaya code yahan enter karo.", fontSize = 11.sp, color = Muted)
                     }
-                    Text(
-                        "No OTP and no separate MitraChat ID. Mobile number will be the account name. Number ownership will not be verified.",
-                        fontSize = 11.sp,
-                        color = Muted
-                    )
-                    Text(
-                        "No OTP: anyone could register a number they do not own. Do not use this for sensitive accounts.",
-                        fontSize = 11.sp,
-                        color = Brand
-                    )
                     if (internetAuthStatus.isNotBlank()) {
                         Text(internetAuthStatus, fontSize = 12.sp, color = Brand)
                     }
@@ -1257,215 +1215,150 @@ private fun MitraChatHome(activity: MainActivity) {
                 TextButton(
                     enabled = !internetAuthBusy,
                     onClick = {
-                        val digits = internetPhone.filter { it.isDigit() }
+                        val digits = internetPhone.filter(Char::isDigit)
                         val localNumber = when {
                             digits.length == 12 && digits.startsWith("91") -> digits.drop(2)
                             digits.length == 10 -> digits
                             else -> ""
                         }
-                        when {
-                            localNumber.isBlank() -> internetAuthStatus = "India ka valid 10-digit mobile number bharo."
-                            internetPassword.length < 8 -> internetAuthStatus = "Password kam se kam 8 characters ka rakho."
-                            internetRegisterMode && internetName.isBlank() -> internetAuthStatus = "Apna naam bharo."
-                            internetRegisterMode && internetPassword != internetConfirmPassword -> internetAuthStatus = "Dono password match nahi karte."
-                            else -> {
-                                internetAuthBusy = true
-                                internetAuthStatus = "Connecting securely..."
-                                val auth = FirebaseAuth.getInstance()
-                                val emailAlias = localNumber + "@users.mitrachat.app"
-                                if (internetRegisterMode) {
-                                    auth.createUserWithEmailAndPassword(emailAlias, internetPassword)
-                                        .addOnCompleteListener { task ->
-                                            if (task.isSuccessful) {
-                                                val user = auth.currentUser
-                                                if (user == null) {
-                                                    internetAuthStatus = "Account bana, lekin profile session nahi mila. Dobara login karo."
-                                                    internetAuthBusy = false
-                                                } else {
-                                                    val profile = hashMapOf(
-                                                        "uid" to user.uid,
-                                                        "name" to internetName.trim(),
-                                                        "phone" to "+91" + localNumber,
-                                                        "createdAt" to System.currentTimeMillis()
-                                                    )
-                                                    FirebaseFirestore.getInstance().collection("users")
-                                                        .document(user.uid).set(profile)
-                                                        .addOnSuccessListener {
-                                                            internetAuthStatus = "Account created! Welcome, " + internetName.trim() + ". Number verified nahi hai."
-                                                            internetAuthBusy = false
-                                                        }
-                                                        .addOnFailureListener { error ->
-                                                            internetAuthStatus = "Account bana, profile save nahi hua: " + (error.localizedMessage ?: "try again")
-                                                            internetAuthBusy = false
-                                                        }
-                                                }
+                        if (localNumber.isBlank()) {
+                            internetAuthStatus = "India ka valid 10-digit mobile number bharo."
+                        } else if (phoneVerificationId == null) {
+                            internetAuthBusy = true
+                            internetAuthStatus = "OTP bhej rahe hain..."
+                            val auth = FirebaseAuth.getInstance()
+                            val callbacks = object : com.google.firebase.auth.PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
+                                override fun onVerificationCompleted(credential: com.google.firebase.auth.PhoneAuthCredential) {
+                                    internetAuthStatus = "Number verify ho gaya. Login kar rahe hain..."
+                                    val current = auth.currentUser
+                                    val task = if (current != null) current.linkWithCredential(credential)
+                                        else auth.signInWithCredential(credential)
+                                    task.addOnCompleteListener { result ->
+                                        if (result.isSuccessful) {
+                                            val user = auth.currentUser
+                                            if (user == null) {
+                                                internetAuthStatus = "Login session nahi mila. Dobara try karo."
+                                                internetAuthBusy = false
                                             } else {
-                                                internetAuthStatus = task.exception?.localizedMessage ?: "Account create nahi hua. Firebase setup check karo."
+                                                val profileRef = FirebaseFirestore.getInstance().collection("users").document(user.uid)
+                                                profileRef.get().addOnSuccessListener { profile ->
+                                                    if (profile.exists()) {
+                                                        internetAuthStatus = "Phone verified! MitraChat connected."
+                                                        internetAuthBusy = false
+                                                        showInternetAuth = false
+                                                    } else {
+                                                        profileRef.set(mapOf(
+                                                            "uid" to user.uid,
+                                                            "name" to "MitraChat user",
+                                                            "phone" to "+91$localNumber",
+                                                            "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+                                                        )).addOnSuccessListener {
+                                                            internetAuthStatus = "Phone verified! MitraChat account ready."
+                                                            internetAuthBusy = false
+                                                            showInternetAuth = false
+                                                        }.addOnFailureListener { error ->
+                                                            internetAuthStatus = error.localizedMessage ?: "Profile save nahi hua."
+                                                            internetAuthBusy = false
+                                                        }
+                                                    }
+                                                }.addOnFailureListener { error ->
+                                                    internetAuthStatus = error.localizedMessage ?: "Profile check nahi ho paya."
+                                                    internetAuthBusy = false
+                                                }
+                                            }
+                                        } else {
+                                            internetAuthStatus = result.exception?.localizedMessage ?: "OTP login nahi hua."
+                                            internetAuthBusy = false
+                                        }
+                                    }
+                                }
+
+                                override fun onVerificationFailed(error: com.google.firebase.FirebaseException) {
+                                    internetAuthStatus = error.localizedMessage ?: "OTP send nahi hua. Firebase Phone Auth setup check karo."
+                                    internetAuthBusy = false
+                                }
+
+                                override fun onCodeSent(
+                                    verificationId: String,
+                                    token: com.google.firebase.auth.PhoneAuthProvider.ForceResendingToken
+                                ) {
+                                    phoneVerificationId = verificationId
+                                    phoneResendToken = token
+                                    internetAuthStatus = "OTP bhej diya gaya. SMS check karo."
+                                    internetAuthBusy = false
+                                }
+                            }
+                            val optionsBuilder = com.google.firebase.auth.PhoneAuthOptions.newBuilder(auth)
+                                .setPhoneNumber("+91$localNumber")
+                                .setTimeout(60L, java.util.concurrent.TimeUnit.SECONDS)
+                                .setActivity(activity)
+                                .setCallbacks(callbacks)
+                            phoneResendToken?.let { optionsBuilder.setForceResendingToken(it) }
+                            com.google.firebase.auth.PhoneAuthProvider.verifyPhoneNumber(optionsBuilder.build())
+                        } else {
+                            if (otpCode.length != 6) {
+                                internetAuthStatus = "6-digit OTP enter karo."
+                            } else {
+                                internetAuthBusy = true
+                                internetAuthStatus = "OTP verify kar rahe hain..."
+                                val credential = com.google.firebase.auth.PhoneAuthProvider.getCredential(
+                                    phoneVerificationId!!, otpCode
+                                )
+                                val auth = FirebaseAuth.getInstance()
+                                val current = auth.currentUser
+                                val task = if (current != null) current.linkWithCredential(credential)
+                                    else auth.signInWithCredential(credential)
+                                task.addOnCompleteListener { result ->
+                                    if (result.isSuccessful) {
+                                        val user = auth.currentUser
+                                        if (user == null) {
+                                            internetAuthStatus = "Login session nahi mila. Dobara try karo."
+                                            internetAuthBusy = false
+                                        } else {
+                                            val profileRef = FirebaseFirestore.getInstance().collection("users").document(user.uid)
+                                            profileRef.get().addOnSuccessListener { profile ->
+                                                if (profile.exists()) {
+                                                    internetAuthStatus = "Phone verified! MitraChat connected."
+                                                    internetAuthBusy = false
+                                                    showInternetAuth = false
+                                                } else {
+                                                    profileRef.set(mapOf(
+                                                        "uid" to user.uid,
+                                                        "name" to "MitraChat user",
+                                                        "phone" to "+91$localNumber",
+                                                        "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+                                                    )).addOnSuccessListener {
+                                                        internetAuthStatus = "Phone verified! MitraChat account ready."
+                                                        internetAuthBusy = false
+                                                        showInternetAuth = false
+                                                    }.addOnFailureListener { error ->
+                                                        internetAuthStatus = error.localizedMessage ?: "Profile save nahi hua."
+                                                        internetAuthBusy = false
+                                                    }
+                                                }
+                                            }.addOnFailureListener { error ->
+                                                internetAuthStatus = error.localizedMessage ?: "Profile check nahi ho paya."
                                                 internetAuthBusy = false
                                             }
                                         }
-                                } else {
-                                    auth.signInWithEmailAndPassword(emailAlias, internetPassword)
-                                        .addOnCompleteListener { task ->
-                                            internetAuthStatus = if (task.isSuccessful) {
-                                                "Login successful! Welcome back."
-                                            } else {
-                                                task.exception?.localizedMessage ?: "Login nahi hua. Number/password check karo."
-                                            }
-                                            internetAuthBusy = false
-                                        }
+                                    } else {
+                                        internetAuthStatus = result.exception?.localizedMessage ?: "Galat OTP ya verification expire ho gaya."
+                                        internetAuthBusy = false
+                                    }
                                 }
                             }
                         }
                     }
                 ) {
-                    Text(if (internetAuthBusy) "Please wait..." else if (internetRegisterMode) "Create account" else "Login")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showInternetAuth = false }) { Text("Close") }
-            }
-        )
-    }
-
-    if (showInviteDialog) {
-        AlertDialog(
-            onDismissRequest = { if (!inviteBusy) showInviteDialog = false },
-            title = { Text("Connect on MitraChat") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Ek private invite code share karo ya kisi ka code enter karke Internet conversation connect karo.", fontSize = 13.sp, color = Muted)
-                    if (inviteCode.isNotBlank()) {
-                        Text("Your invite code", fontWeight = FontWeight.SemiBold)
-                        Surface(color = Color(0xFFE8F1FC), shape = RoundedCornerShape(12.dp)) {
-                            Text(inviteCode, modifier = Modifier.fillMaxWidth().padding(12.dp), color = Ink, fontWeight = FontWeight.Bold)
-                        }
-                        TextButton(
-                            enabled = !inviteBusy,
-                            onClick = {
-                                val share = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, "Join me on MitraChat. Open MitraChat > Create new > Invite / join Internet Chat and enter this one-time code: $inviteCode")
-                                }
-                                activity.startActivity(Intent.createChooser(share, "Share MitraChat invite"))
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Share invite code") }
-                    }
-                    OutlinedTextField(
-                        value = inviteInput,
-                        onValueChange = { inviteInput = it.filter { ch -> ch.isLetterOrDigit() }.take(48).uppercase() },
-                        label = { Text("Friend's invite code") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                    Text(
+                        if (internetAuthBusy) "Please wait..."
+                        else if (phoneVerificationId == null) "Send OTP"
+                        else "Verify & continue"
                     )
-                    if (inviteStatus.isNotBlank()) {
-                        Text(inviteStatus, fontSize = 12.sp, color = Brand)
-                    }
-                }
-            },
-            confirmButton = {
-                Column(horizontalAlignment = Alignment.End) {
-                    TextButton(
-                        enabled = !inviteBusy,
-                        onClick = {
-                            val user = FirebaseAuth.getInstance().currentUser
-                            if (user == null) {
-                                inviteStatus = "Pehle login karo."
-                            } else {
-                                inviteBusy = true
-                                inviteStatus = "Secure invite bana rahe hain..."
-                                val token = ByteArray(24).also { java.security.SecureRandom().nextBytes(it) }
-                                    .joinToString("") { byte -> "%02X".format(byte) }
-                                val db = FirebaseFirestore.getInstance()
-                                db.collection("users").document(user.uid).get()
-                                    .addOnSuccessListener { profile ->
-                                        val invite = hashMapOf(
-                                            "ownerUid" to user.uid,
-                                            "ownerName" to (profile.getString("name") ?: "MitraChat user"),
-                                            "createdAt" to FieldValue.serverTimestamp(),
-                                            "usedBy" to ""
-                                        )
-                                        db.collection("invites").document(token).set(invite)
-                                            .addOnSuccessListener {
-                                                inviteCode = token
-                                                inviteStatus = "Invite ready. Is code ko sirf usi person ke saath share karo jise connect karna hai."
-                                                inviteBusy = false
-                                            }
-                                            .addOnFailureListener { error ->
-                                                inviteStatus = error.localizedMessage ?: "Invite create nahi hua."
-                                                inviteBusy = false
-                                            }
-                                    }
-                                    .addOnFailureListener { error ->
-                                        inviteStatus = error.localizedMessage ?: "Profile load nahi hua."
-                                        inviteBusy = false
-                                    }
-                            }
-                        }
-                    ) { Text(if (inviteBusy) "Please wait..." else "Create invite") }
-                    TextButton(
-                        enabled = !inviteBusy && inviteInput.length == 48,
-                        onClick = {
-                            val user = FirebaseAuth.getInstance().currentUser
-                            val token = inviteInput.trim().uppercase()
-                            if (user == null) {
-                                inviteStatus = "Pehle login karo."
-                            } else {
-                                inviteBusy = true
-                                inviteStatus = "Invite verify kar rahe hain..."
-                                val db = FirebaseFirestore.getInstance()
-                                val inviteRef = db.collection("invites").document(token)
-                                db.runTransaction { transaction ->
-                                    val myProfile = transaction.get(db.collection("users").document(user.uid))
-                                    val inviteSnapshot = transaction.get(inviteRef)
-                                    val ownerUid = inviteSnapshot.getString("ownerUid")
-                                    val usedBy = inviteSnapshot.getString("usedBy")
-                                    if (!inviteSnapshot.exists() || ownerUid.isNullOrBlank()) {
-                                        throw IllegalStateException("Invite code valid nahi hai.")
-                                    }
-                                    if (!usedBy.isNullOrEmpty()) {
-                                        throw IllegalStateException("Ye invite code pehle use ho chuka hai.")
-                                    }
-                                    if (ownerUid == user.uid) {
-                                        throw IllegalStateException("Apna invite code khud use nahi kar sakte.")
-                                    }
-                                    val participants = listOf(user.uid, ownerUid).sorted()
-                                    val conversationId = participants.joinToString("_")
-                                    val conversationRef = db.collection("conversations").document(conversationId)
-                                    val existingConversation = transaction.get(conversationRef)
-                                    transaction.update(inviteRef, mapOf(
-                                        "usedBy" to user.uid,
-                                        "redeemedAt" to FieldValue.serverTimestamp()
-                                    ))
-                                    if (!existingConversation.exists()) {
-                                        transaction.set(conversationRef, mapOf(
-                                            "participants" to participants,
-                                            "participantNames" to mapOf(
-                                                user.uid to (myProfile.getString("name") ?: "MitraChat user"),
-                                                ownerUid to (inviteSnapshot.getString("ownerName") ?: "MitraChat user")
-                                            ),
-                                            "createdAt" to FieldValue.serverTimestamp(),
-                                            "lastMessage" to "",
-                                            "lastMessageAt" to FieldValue.serverTimestamp()
-                                        ))
-                                    }
-                                    conversationId
-                                }.addOnSuccessListener {
-                                    inviteStatus = "Connected! Internet conversation ka secure link ban gaya hai."
-                                    inviteBusy = false
-                                    inviteInput = ""
-                                }.addOnFailureListener { error ->
-                                    inviteStatus = error.localizedMessage ?: "Invite connect nahi hua."
-                                    inviteBusy = false
-                                }
-                            }
-                        }
-                    ) { Text("Join conversation") }
                 }
             },
             dismissButton = {
-                TextButton(onClick = { if (!inviteBusy) showInviteDialog = false }) { Text("Close") }
+                TextButton(onClick = { if (!internetAuthBusy) showInternetAuth = false }) { Text("Close") }
             }
         )
     }

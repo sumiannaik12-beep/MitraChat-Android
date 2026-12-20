@@ -109,6 +109,15 @@ class MainActivity : ComponentActivity() {
             @Suppress("DEPRECATION")
             registerReceiver(deliveryStatusListener, filter)
         }
+        setContent {
+            MaterialTheme(colorScheme = lightColorScheme(
+                primary = Brand,
+                background = Canvas,
+                surface = Color.White
+            )) {
+                MitraChatHome(this)
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -121,18 +130,7 @@ class MainActivity : ComponentActivity() {
         resumeTick++
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContent {
-            MaterialTheme(colorScheme = lightColorScheme(
-                primary = Brand,
-                background = Canvas,
-                surface = Color.White
-            )) {
-                MitraChatHome(this)
-            }
-        }
-    }
+
 }
 
 private fun isDefaultSmsApp(context: Context): Boolean {

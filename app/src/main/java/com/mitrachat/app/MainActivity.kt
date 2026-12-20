@@ -31,6 +31,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.border
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,7 +43,10 @@ import kotlinx.coroutines.withContext
 private val Ink = Color(0xFF202124)
 private val Muted = Color(0xFF687078)
 private val Brand = Color(0xFF176B87)
-private val Canvas = Color(0xFFF7F9FC)
+private val Canvas = Color(0xFFF4F7FF)
+private val GlassBorder = Color.White.copy(alpha = 0.72f)
+private val GlassSurface = Color.White.copy(alpha = 0.62f)
+private val GlassBlue = Color(0xFFB9DDF7).copy(alpha = 0.68f)
 
 private data class SmsItem(
     val id: Long,
@@ -382,17 +387,26 @@ private fun MitraChatHome(activity: MainActivity) {
         }
     }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = Canvas) {
-        Box(modifier = Modifier.fillMaxSize()) {
+    Surface(modifier = Modifier.fillMaxSize(), color = Color.Transparent) {
+        Box(
+            modifier = Modifier.fillMaxSize().background(
+                Brush.linearGradient(
+                    colors = listOf(Color(0xFFEAF3FF), Color(0xFFF7F1FF), Color(0xFFE8F7F7))
+                )
+            )
+        ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 22.dp, end = 18.dp, top = 24.dp, bottom = 14.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 18.dp, bottom = 12.dp)
+                        .background(GlassSurface, RoundedCornerShape(28.dp))
+                        .border(1.dp, GlassBorder, RoundedCornerShape(28.dp))
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (selectedAddress != null) {
                         Text("‹", color = Ink, fontSize = 34.sp, modifier = Modifier.clickable { selectedAddress = null; replyText = ""; showContacts = false }.padding(end = 8.dp))
                         Box(
-                            modifier = Modifier.size(44.dp).background(Color(0xFFDCE8EF), CircleShape),
+                            modifier = Modifier.size(44.dp).background(Brush.linearGradient(listOf(Color(0xFFD7E9FF), Color(0xFFEADFFF))), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Text((contactNames[selectedAddress] ?: selectedAddress.orEmpty()).take(1).uppercase(), color = Brand, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
@@ -458,8 +472,8 @@ private fun MitraChatHome(activity: MainActivity) {
                             leadingIcon = { Text("⌕", fontSize = 23.sp, color = Muted) },
                             shape = RoundedCornerShape(28.dp),
                             colors = TextFieldDefaults.colors(
-                                focusedContainerColor = Color(0xFFE9EEF3),
-                                unfocusedContainerColor = Color(0xFFE9EEF3),
+                                focusedContainerColor = Color.White.copy(alpha = 0.64f),
+                                unfocusedContainerColor = Color.White.copy(alpha = 0.48f),
                                 focusedIndicatorColor = Color.Transparent,
                                 unfocusedIndicatorColor = Color.Transparent
                             )
@@ -544,7 +558,7 @@ private fun MitraChatHome(activity: MainActivity) {
                     }
                 } else {
                     val threadItems = smsItems.filter { sms -> PhoneNumberUtils.compare(sms.address, selectedAddress.orEmpty()) }.sortedBy { it.date }
-                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().background(Color(0xFFF1F4F8)).padding(horizontal = 12.dp)) {
+                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().background(Color.White.copy(alpha = 0.20f), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).padding(horizontal = 12.dp)) {
                         itemsIndexed(threadItems) { index, sms ->
                             val outgoing = isOutgoingMessage(activity, sms)
                             val dateFormat = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.getDefault())
@@ -559,14 +573,14 @@ private fun MitraChatHome(activity: MainActivity) {
                             }
                             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = if (outgoing) Arrangement.End else Arrangement.Start) {
                                 Surface(
-                                    color = if (outgoing) Color(0xFFD5F3DF) else Color.White,
+                                    color = if (outgoing) GlassBlue else GlassSurface,
                                     shape = RoundedCornerShape(
                                         topStart = 18.dp, topEnd = 18.dp,
                                         bottomStart = if (outgoing) 18.dp else 5.dp,
                                         bottomEnd = if (outgoing) 5.dp else 18.dp
                                     ),
-                                    shadowElevation = 1.dp,
-                                    modifier = Modifier.widthIn(max = 300.dp)
+                                    shadowElevation = 5.dp,
+                                    modifier = Modifier.widthIn(max = 300.dp).border(1.dp, GlassBorder, RoundedCornerShape(18.dp))
                                 ) {
                                     Column(Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) {
                                         Text(sms.body, color = Ink, fontSize = 15.sp)
@@ -740,7 +754,10 @@ private fun MitraChatHome(activity: MainActivity) {
 @Composable
 private fun SmsRow(sms: SmsItem, displayName: String?, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)
+            .background(GlassSurface, RoundedCornerShape(24.dp))
+            .border(1.dp, GlassBorder, RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(

@@ -268,6 +268,7 @@ private fun MitraChatHome(activity: MainActivity) {
     var darkGlass by remember { mutableStateOf(activity.getSharedPreferences("mitra_settings", Context.MODE_PRIVATE).getBoolean("dark_glass", false)) }
     var showSettings by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf("Chats") }
+    var chatCategory by remember { mutableStateOf("Internet") }
     var showDefaultPrompt by remember { mutableStateOf(!isDefaultSmsApp(activity)) }
     var allContacts by remember { mutableStateOf(emptyList<ContactItem>()) }
     var selectedAddress by remember { mutableStateOf<String?>(null) }
@@ -437,8 +438,8 @@ private fun MitraChatHome(activity: MainActivity) {
                             Text("‹", color = Ink, fontSize = 34.sp, modifier = Modifier.clickable { showContacts = false; search = "" }.padding(end = 12.dp))
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(if (showSettings) "Settings" else if (showContacts || selectedTab == "Contacts") "Contacts" else if (selectedTab == "SMS") "SMS Messages" else "MitraChat", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 29.sp, fontWeight = FontWeight.SemiBold)
-                            Text(if (showSettings) "Your preferences" else if (showContacts || selectedTab == "Contacts") "${allContacts.size} saved contacts" else if (selectedTab == "SMS") "SMS inbox • ${smsItems.count { it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && !it.read }} unread" else "Your conversations, all in one place", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 14.sp)
+                            Text(if (showSettings) "Settings" else if (showContacts || selectedTab == "Contacts") "Contacts" else "MitraChat", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 29.sp, fontWeight = FontWeight.SemiBold)
+                            Text(if (showSettings) "Your preferences" else if (showContacts || selectedTab == "Contacts") "${allContacts.size} saved contacts" else "Your conversations, all in one place", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 14.sp)
                         }
                     }
                 }
@@ -511,6 +512,36 @@ private fun MitraChatHome(activity: MainActivity) {
                 }
 
                 if (selectedAddress == null && selectedTab == "Chats" && !showSettings) {
+                    Column(Modifier.fillMaxSize()) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp).background(if (darkGlass) Color(0xFF26364F).copy(alpha = 0.72f) else Color.White.copy(alpha = 0.58f), RoundedCornerShape(22.dp)).padding(5.dp)) {
+                            listOf("Internet", "SMS").forEach { category ->
+                                Box(Modifier.weight(1f).clip(RoundedCornerShape(17.dp)).background(if (chatCategory == category) Brand.copy(alpha = 0.16f) else Color.Transparent).clickable { chatCategory = category }.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
+                                    Text(category, color = if (chatCategory == category) Brand else if (darkGlass) Color(0xFFEAF2FF) else Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                }
+                            }
+                        }
+                        if (chatCategory == "SMS") {
+                            Text(if (isDefault) "SMS messages" else "Ready to set up", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 22.dp, top = 12.dp, bottom = 8.dp))
+                            Text(inboxStatus, color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp))
+                            val visibleItems = smsItems.filter { (!showUnreadOnly || (it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && !it.read)) && (it.address.contains(search, ignoreCase = true) || it.body.contains(search, ignoreCase = true) || (contactNames[it.address]?.contains(search, ignoreCase = true) == true)) }
+                            if (isDefault && visibleItems.isEmpty()) {
+                                Text(if (showUnreadOnly) "No unread SMS found." else "No matching SMS found.", color = Muted, modifier = Modifier.padding(22.dp))
+                            } else if (isDefault) {
+                                LazyColumn(modifier = Modifier.weight(1f)) {
+                                    items(visibleItems) { sms -> SmsRow(sms, contactNames[sms.address], darkGlass) {
+                                        selectedAddress = sms.address
+                                        replyStatus = ""
+                                        scope.launch {
+                                            withContext(Dispatchers.IO) {
+                                                val values = ContentValues().apply { put(Telephony.Sms.READ, 1) }
+                                                activity.contentResolver.update(Telephony.Sms.CONTENT_URI, values, "${Telephony.Sms.ADDRESS} = ? AND ${Telephony.Sms.READ} = 0", arrayOf(sms.address))
+                                            }
+                                            smsItems = withContext(Dispatchers.IO) { loadSms(activity) }
+                                        }
+                                    } }
+                                }
+                            }
+                        } else {
                     val accountSignedIn = FirebaseAuth.getInstance().currentUser != null
                     Column(
                         modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp).padding(bottom = 94.dp)
@@ -561,6 +592,8 @@ private fun MitraChatHome(activity: MainActivity) {
                                 Text("No conversations yet", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                                 Text("Your real-time chat list will appear here when internet messaging is connected. Your account is ready; message delivery is the next build step.", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 13.sp)
                             }
+                        }
+                    }
                         }
                     }
                 } else if (selectedAddress == null) {
@@ -725,7 +758,7 @@ private fun MitraChatHome(activity: MainActivity) {
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    listOf("Chats", "SMS", "Contacts", "Settings").forEach { tab ->
+                    listOf("Chats", "Contacts", "Settings").forEach { tab ->
                         Column(
                             modifier = Modifier.weight(1f).clickable {
                                 selectedTab = tab
@@ -738,7 +771,7 @@ private fun MitraChatHome(activity: MainActivity) {
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                when (tab) { "Chats" -> "◉"; "SMS" -> "✉"; "Contacts" -> "◎"; else -> "⚙" },
+                                when (tab) { "Chats" -> "◉"; "Contacts" -> "◎"; else -> "⚙" },
                                 color = if (selectedTab == tab) Brand else navText,
                                 fontSize = 19.sp
                             )

@@ -267,6 +267,7 @@ private fun MitraChatHome(activity: MainActivity) {
     var showActions by remember { mutableStateOf(false) }
     var darkGlass by remember { mutableStateOf(activity.getSharedPreferences("mitra_settings", Context.MODE_PRIVATE).getBoolean("dark_glass", false)) }
     var showSettings by remember { mutableStateOf(false) }
+    var selectedTab by remember { mutableStateOf("Chats") }
     var showDefaultPrompt by remember { mutableStateOf(!isDefaultSmsApp(activity)) }
     var allContacts by remember { mutableStateOf(emptyList<ContactItem>()) }
     var selectedAddress by remember { mutableStateOf<String?>(null) }
@@ -436,8 +437,8 @@ private fun MitraChatHome(activity: MainActivity) {
                             Text("‹", color = Ink, fontSize = 34.sp, modifier = Modifier.clickable { showContacts = false; search = "" }.padding(end = 12.dp))
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(if (showSettings) "Settings" else if (showContacts) "Contacts" else "MitraChat", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 29.sp, fontWeight = FontWeight.SemiBold)
-                            Text(if (showContacts) "${allContacts.size} saved contacts" else if (isDefault) "SMS inbox • ${smsItems.count { it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && !it.read }} unread" else "Messages", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 14.sp)
+                            Text(if (showSettings) "Settings" else if (showContacts || selectedTab == "Contacts") "Contacts" else if (selectedTab == "SMS") "SMS Messages" else "MitraChat", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 29.sp, fontWeight = FontWeight.SemiBold)
+                            Text(if (showSettings) "Your preferences" else if (showContacts || selectedTab == "Contacts") "${allContacts.size} saved contacts" else if (selectedTab == "SMS") "SMS inbox • ${smsItems.count { it.type == Telephony.Sms.MESSAGE_TYPE_INBOX && !it.read }} unread" else "Your conversations, all in one place", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 14.sp)
                         }
                         Text("⚙", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 25.sp, modifier = Modifier.clickable { showSettings = true }.padding(horizontal = 8.dp, vertical = 4.dp))
                     }
@@ -477,7 +478,7 @@ private fun MitraChatHome(activity: MainActivity) {
                     }
                 }
 
-                if (selectedAddress == null) {
+                if (selectedAddress == null && selectedTab != "Chats" && !showSettings) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         TextField(
                             value = search,
@@ -510,8 +511,72 @@ private fun MitraChatHome(activity: MainActivity) {
                     }
                 }
 
-                if (selectedAddress == null) {
-                    if (showContacts) {
+                if (selectedAddress == null && selectedTab == "Chats" && !showSettings) {
+                    val accountSignedIn = FirebaseAuth.getInstance().currentUser != null
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp).padding(bottom = 94.dp)
+                            .verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth().border(1.dp, GlassBorder, RoundedCornerShape(30.dp)),
+                            shape = RoundedCornerShape(30.dp),
+                            colors = CardDefaults.cardColors(containerColor = if (darkGlass) Color(0xFF26364F).copy(alpha = 0.72f) else Color.White.copy(alpha = 0.58f))
+                        ) {
+                            Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("YOUR PRIVATE SPACE", color = if (darkGlass) Color(0xFFB7C4D9) else Brand, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("Stay close.\nChat freely.", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold)
+                                Text("MitraChat brings your internet conversations and regular SMS together.", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 14.sp)
+                                Surface(
+                                    color = if (accountSignedIn) Color(0xFF1B9B72).copy(alpha = 0.14f) else Color(0xFFD08A24).copy(alpha = 0.14f),
+                                    shape = RoundedCornerShape(18.dp)
+                                ) {
+                                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.size(9.dp).background(if (accountSignedIn) Color(0xFF1B9B72) else Color(0xFFD08A24), CircleShape))
+                                        Spacer(Modifier.width(9.dp))
+                                        Text(if (accountSignedIn) "Internet account signed in" else "Sign in to your Internet Chat account", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                    }
+                                }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Card(
+                                modifier = Modifier.weight(1f).clickable { selectedTab = "SMS"; showContacts = false },
+                                shape = RoundedCornerShape(24.dp),
+                                colors = CardDefaults.cardColors(containerColor = if (darkGlass) Color(0xFF26364F).copy(alpha = 0.68f) else Color.White.copy(alpha = 0.62f))
+                            ) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("✉", fontSize = 24.sp, color = Brand)
+                                    Text("SMS Inbox", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("${smsItems.size} messages", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 12.sp)
+                                }
+                            }
+                            Card(
+                                modifier = Modifier.weight(1f).clickable { selectedTab = "Contacts"; showContacts = true; if (!contactsGranted) contactsPermissionLauncher.launch(android.Manifest.permission.READ_CONTACTS) },
+                                shape = RoundedCornerShape(24.dp),
+                                colors = CardDefaults.cardColors(containerColor = if (darkGlass) Color(0xFF26364F).copy(alpha = 0.68f) else Color.White.copy(alpha = 0.62f))
+                            ) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("◎", fontSize = 24.sp, color = Brand)
+                                    Text("Contacts", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("${allContacts.size} saved", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                        Card(
+                            modifier = Modifier.fillMaxWidth().border(1.dp, GlassBorder, RoundedCornerShape(26.dp)),
+                            shape = RoundedCornerShape(26.dp),
+                            colors = CardDefaults.cardColors(containerColor = if (darkGlass) Color(0xFF1B2940).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.48f))
+                        ) {
+                            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("INTERNET CHATS", color = if (darkGlass) Color(0xFFB7C4D9) else Brand, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("No conversations yet", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Your real-time chat list will appear here when internet messaging is connected. Your account is ready; message delivery is the next build step.", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                } else if (selectedAddress == null) {
+                    if (showContacts || selectedTab == "Contacts") {
                         Text("Saved contacts • ${allContacts.size}", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 22.dp, top = 18.dp, bottom = 10.dp))
                         val visibleContacts = allContacts.filter {
                             it.name.contains(search, ignoreCase = true) || it.number.contains(search, ignoreCase = true)
@@ -653,13 +718,46 @@ private fun MitraChatHome(activity: MainActivity) {
                 }
                 }
 
-            if (selectedAddress == null && !showSettings) FloatingActionButton(
+            if (selectedAddress == null && !showSettings && selectedTab != "Chats") FloatingActionButton(
                 onClick = { showActions = true },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(22.dp),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 22.dp, bottom = 88.dp),
                 containerColor = Brand,
                 contentColor = Color.White
             ) {
                 Text("+", fontSize = 30.sp, fontWeight = FontWeight.Light)
+            }
+            if (selectedAddress == null && !showSettings) {
+                val navBg = if (darkGlass) Color(0xFF1B2940).copy(alpha = 0.92f) else Color.White.copy(alpha = 0.78f)
+                val navText = if (darkGlass) Color(0xFFEAF2FF) else Ink
+                Row(
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)
+                        .background(navBg, RoundedCornerShape(26.dp))
+                        .border(1.dp, GlassBorder, RoundedCornerShape(26.dp))
+                        .padding(horizontal = 5.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf("Chats", "SMS", "Contacts", "Settings").forEach { tab ->
+                        Column(
+                            modifier = Modifier.weight(1f).clickable {
+                                selectedTab = tab
+                                selectedAddress = null
+                                replyText = ""
+                                showContacts = tab == "Contacts"
+                                showSettings = tab == "Settings"
+                                if (tab == "Contacts" && !contactsGranted) contactsPermissionLauncher.launch(android.Manifest.permission.READ_CONTACTS)
+                            }.padding(vertical = 5.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                when (tab) { "Chats" -> "◉"; "SMS" -> "✉"; "Contacts" -> "◎"; else -> "⚙" },
+                                color = if (selectedTab == tab) Brand else navText,
+                                fontSize = 19.sp
+                            )
+                            Text(tab, color = if (selectedTab == tab) Brand else navText, fontSize = 10.sp, fontWeight = if (selectedTab == tab) FontWeight.Bold else FontWeight.Medium)
+                        }
+                    }
+                }
             }
             if (showSettings) {
                 val panel = if (darkGlass) Color(0xFF26364F).copy(alpha = 0.86f) else Color.White.copy(alpha = 0.66f)
@@ -673,7 +771,7 @@ private fun MitraChatHome(activity: MainActivity) {
                         .verticalScroll(androidx.compose.foundation.rememberScrollState())
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
-                        Text("‹", fontSize = 34.sp, color = primaryText, modifier = Modifier.clickable { showSettings = false }.padding(end = 12.dp))
+                        Text("‹", fontSize = 34.sp, color = primaryText, modifier = Modifier.clickable { showSettings = false; selectedTab = "Chats" }.padding(end = 12.dp))
                         Column {
                             Text("Settings", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = primaryText)
                             Text("Everything in one place", fontSize = 13.sp, color = secondaryText)

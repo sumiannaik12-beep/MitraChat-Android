@@ -616,8 +616,11 @@ private fun MitraChatHome(activity: MainActivity) {
             )
         ) {
             Column(modifier = Modifier.fillMaxSize().animateContentSize()) {
+                val isHomeHeader = selectedInternetConversationId == null && selectedAddress == null &&
+                    !showContacts && !showSettings && selectedTab == "Chats"
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 18.dp, bottom = 12.dp)
+                    modifier = (if (isHomeHeader) Modifier.wrapContentWidth() else Modifier.fillMaxWidth())
+                        .padding(start = 14.dp, end = 14.dp, top = 18.dp, bottom = 12.dp)
                         .background(
                             Brush.linearGradient(if (darkGlass) listOf(Color(0xFF26364F).copy(alpha = 0.82f), Color(0xFF18243A).copy(alpha = 0.70f), Color(0xFF344968).copy(alpha = 0.52f)) else listOf(Color.White, Color.White, Color.White)),
                             RoundedCornerShape(28.dp)
@@ -654,10 +657,10 @@ private fun MitraChatHome(activity: MainActivity) {
                         if (showContacts) {
                             Text("‹", color = Ink, fontSize = 34.sp, modifier = Modifier.clickable { showContacts = false; search = "" }.padding(end = 12.dp))
                         }
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = if (isHomeHeader) Modifier.wrapContentWidth() else Modifier.weight(1f)) {
                             Text(if (showSettings) "Settings" else if (showContacts || selectedTab == "Contacts") "Contacts" else "MitraChat", color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-                            if (showSettings || showContacts || selectedTab == "Contacts" || FirebaseAuth.getInstance().currentUser == null) {
-                                Text(if (showSettings) "Your preferences" else if (showContacts || selectedTab == "Contacts") "${allContacts.size} saved contacts" else "Your conversations, all in one place", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 12.sp)
+                            if (showSettings || showContacts || selectedTab == "Contacts") {
+                                Text(if (showSettings) "Your preferences" else "${allContacts.size} saved contacts", color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 12.sp)
                             }
                         }
                     }

@@ -174,24 +174,21 @@ private fun loadAllContacts(context: Context): List<ContactItem> {
     return contacts.values.toList()
 }
 
-private fun sameSmsAddress(first: String, second: String): Boolean {
-    val a = PhoneNumberUtils.normalizeNumber(first)
-    val b = PhoneNumberUtils.normalizeNumber(second)
-    if (a.isBlank() || b.isBlank()) return false
-    if (a == b) return true
+internal fun sameSmsAddress(first: String, second: String): Boolean {
+    val firstDigits = first.filter(Char::isDigit)
+    val secondDigits = second.filter(Char::isDigit)
+    if (firstDigits.isBlank() || secondDigits.isBlank()) return false
+    if (firstDigits == secondDigits) return true
 
-    fun indianNationalNumber(value: String): String? {
-        val digits = value.filter { it.isDigit() }
-        return when {
-            digits.length == 10 -> digits
-            digits.length == 11 && digits.startsWith("0") -> digits.drop(1)
-            digits.length == 12 && digits.startsWith("91") -> digits.drop(2)
-            else -> null
-        }
+    fun indianNationalNumber(digits: String): String? = when {
+        digits.length == 10 -> digits
+        digits.length == 11 && digits.startsWith("0") -> digits.drop(1)
+        digits.length == 12 && digits.startsWith("91") -> digits.drop(2)
+        else -> null
     }
 
-    val firstNational = indianNationalNumber(a) ?: return false
-    val secondNational = indianNationalNumber(b) ?: return false
+    val firstNational = indianNationalNumber(firstDigits) ?: return false
+    val secondNational = indianNationalNumber(secondDigits) ?: return false
     return firstNational == secondNational
 }
 

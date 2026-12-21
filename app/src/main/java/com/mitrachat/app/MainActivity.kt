@@ -14,6 +14,8 @@ import android.telephony.PhoneNumberUtils
 import android.telephony.SmsManager
 import android.provider.Telephony
 import androidx.activity.ComponentActivity
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -31,6 +33,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
@@ -901,6 +904,7 @@ private fun MitraChatHome(activity: MainActivity) {
                                     } else if (outgoing) GlassBlue else GlassSurface,
                                     shape = RoundedCornerShape(18.dp),
                                     modifier = Modifier.widthIn(max = 300.dp)
+                                        .animateContentSize()
                                         .border(1.dp, if (darkGlass) Color(0xFF9ABCE8).copy(alpha = 0.42f) else GlassBorder, RoundedCornerShape(18.dp))
                                 ) {
                                     Column(Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) {
@@ -1009,7 +1013,7 @@ private fun MitraChatHome(activity: MainActivity) {
                                         bottomEnd = if (outgoing) 5.dp else 18.dp
                                     ),
                                     shadowElevation = 5.dp,
-                                    modifier = Modifier.widthIn(max = 300.dp).border(1.dp, if (darkGlass) Color(0xFF9ABCE8).copy(alpha = 0.42f) else GlassBorder, RoundedCornerShape(18.dp))
+                                    modifier = Modifier.widthIn(max = 300.dp).animateContentSize().border(1.dp, if (darkGlass) Color(0xFF9ABCE8).copy(alpha = 0.42f) else GlassBorder, RoundedCornerShape(18.dp))
                                 ) {
                                     Column(Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) {
                                         Text(sms.body, color = if (darkGlass) Color(0xFFF1F5FC) else Ink, fontSize = 15.sp)
@@ -1118,8 +1122,15 @@ private fun MitraChatHome(activity: MainActivity) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     listOf("Chats", "Contacts", "Settings").forEach { tab ->
+                        val tabScale by animateFloatAsState(
+                            targetValue = if (selectedTab == tab) 1.06f else 1f,
+                            label = "tab-selection"
+                        )
                         Column(
-                            modifier = Modifier.weight(1f).clickable {
+                            modifier = Modifier.weight(1f).graphicsLayer {
+                                scaleX = tabScale
+                                scaleY = tabScale
+                            }.clickable {
                                 selectedTab = tab
                                 selectedAddress = null
                                 selectedInternetConversationId = null

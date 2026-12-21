@@ -982,6 +982,7 @@ private fun MitraChatHome(activity: MainActivity) {
                             contentAlignment = Alignment.Center
                         ) { Text("➤", color = Color.White, fontSize = 19.sp) }
                     }
+                }
                 } else {
                     val threadItems = remember(smsItems, selectedAddress) {
                         smsItems.filter { sms -> sameSmsAddress(sms.address, selectedAddress.orEmpty()) }.sortedByDescending { it.date }

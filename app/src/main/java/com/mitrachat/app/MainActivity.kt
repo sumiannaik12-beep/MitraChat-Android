@@ -1151,7 +1151,13 @@ private fun MitraChatHome(activity: MainActivity) {
                     }
                 }
             }
-            if (showSettings) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = showSettings,
+                enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(170)) +
+                    androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(190)) { it / 14 },
+                exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(130)) +
+                    androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(150)) { it / 14 }
+            ) {
                 val panel = if (darkGlass) Color(0xFF26364F).copy(alpha = 0.86f) else Color.White.copy(alpha = 0.66f)
                 val primaryText = if (darkGlass) Color(0xFFF3F6FF) else Ink
                 val secondaryText = if (darkGlass) Color(0xFFB7C4D9) else Muted

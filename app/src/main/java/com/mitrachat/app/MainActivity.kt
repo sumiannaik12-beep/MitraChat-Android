@@ -968,8 +968,27 @@ private fun MitraChatHome(activity: MainActivity) {
                             val dateFormat = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.getDefault())
                             val dayFormat = java.text.SimpleDateFormat("EEE, dd MMM", java.util.Locale.getDefault())
                             val showDay = index == threadItems.lastIndex || (index < threadItems.lastIndex && dateFormat.format(java.util.Date(threadItems[index + 1].date)) != dateFormat.format(java.util.Date(sms.date)))
-                            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = if (outgoing) Arrangement.End else Arrangement.Start) {
-                                Surface(
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                if (showDay) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 5.dp),
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        Surface(
+                                            color = if (darkGlass) Color(0xFF344968).copy(alpha = 0.82f) else Color(0xFFE1E7EE),
+                                            shape = RoundedCornerShape(16.dp)
+                                        ) {
+                                            Text(
+                                                dayFormat.format(java.util.Date(sms.date)),
+                                                color = if (darkGlass) Color(0xFFE3EDFA) else Muted,
+                                                fontSize = 11.sp,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = if (outgoing) Arrangement.End else Arrangement.Start) {
+                                    Surface(
                                     color = if (darkGlass) { if (outgoing) Color(0xFF244A70).copy(alpha = 0.76f) else Color(0xFF263247).copy(alpha = 0.76f) } else if (outgoing) GlassBlue else GlassSurface,
                                     shape = RoundedCornerShape(
                                         topStart = 18.dp, topEnd = 18.dp,
@@ -1003,6 +1022,7 @@ private fun MitraChatHome(activity: MainActivity) {
                                                 )
                                             }
                                         }
+                                    }
                                     }
                                 }
                             }

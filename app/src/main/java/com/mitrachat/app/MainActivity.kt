@@ -292,16 +292,20 @@ private fun loadSms(context: Context): List<SmsItem> {
         while (cursor.moveToNext()) {
             val receivedDate = if (dateIndex >= 0) cursor.getLong(dateIndex) else 0L
             val sentDate = if (dateSentIndex >= 0) cursor.getLong(dateSentIndex) else 0L
-            // Some SMS providers retain the original SMSC sent timestamp separately.
-            // Prefer it only when present; otherwise keep the received timestamp.
-            val messageDate = if (sentDate > 0L) sentDate else receivedDate
+            val messageType = if (typeIndex >= 0) cursor.getInt(typeIndex) else Telephony.Sms.MESSAGE_TYPE_INBOX
+            // For incoming SMS, DATE is the device's receive timestamp.
+            // DATE_SENT may contain an old/incorrect SMSC timestamp, so do not use it.
+            val messageDate = if (
+                messageType == Telephony.Sms.MESSAGE_TYPE_INBOX ||
+                messageType == Telephony.Sms.MESSAGE_TYPE_ALL
+            ) receivedDate else if (sentDate > 0L) sentDate else receivedDate
             result.add(
                 SmsItem(
                     id = if (idIndex >= 0) cursor.getLong(idIndex) else -1L,
                     address = if (addressIndex >= 0) cursor.getString(addressIndex).orEmpty() else "Unknown",
                     body = if (bodyIndex >= 0) cursor.getString(bodyIndex).orEmpty() else "",
                     date = messageDate,
-                    type = if (typeIndex >= 0) cursor.getInt(typeIndex) else Telephony.Sms.MESSAGE_TYPE_INBOX,
+                    type = messageType,
                     read = readIndex < 0 || cursor.getInt(readIndex) == 1
                 )
             )

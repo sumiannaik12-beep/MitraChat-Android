@@ -1108,6 +1108,7 @@ private fun MitraChatHome(activity: MainActivity) {
                         }
                     }
                 }
+                }
 
             if (selectedAddress == null && selectedInternetConversationId == null && !showSettings && selectedTab != "Chats") FloatingActionButton(
                 onClick = { showActions = true },

@@ -965,7 +965,7 @@ private fun MitraChatHome(activity: MainActivity) {
                             val outgoing = isOutgoingMessage(activity, sms)
                             val dateFormat = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.getDefault())
                             val dayFormat = java.text.SimpleDateFormat("EEE, dd MMM", java.util.Locale.getDefault())
-                            val showDay = index == 0 || (index < threadItems.lastIndex && dateFormat.format(java.util.Date(threadItems[index + 1].date)) != dateFormat.format(java.util.Date(sms.date)))
+                            val showDay = index == 0 || (index > 0 && dateFormat.format(java.util.Date(threadItems[index - 1].date)) != dateFormat.format(java.util.Date(sms.date)))
                             if (showDay) {
                                 Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp), horizontalArrangement = Arrangement.Center) {
                                     Surface(color = Color(0xFFE1E7EE), shape = RoundedCornerShape(16.dp)) {
@@ -988,14 +988,6 @@ private fun MitraChatHome(activity: MainActivity) {
                                         Text(sms.body, color = if (darkGlass) Color(0xFFF1F5FC) else Ink, fontSize = 15.sp)
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End, modifier = Modifier.align(Alignment.End)) {
                                             Text(java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault()).format(java.util.Date(sms.date)), color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 10.sp)
-                                            if (!outgoing) {
-                                                Spacer(Modifier.width(6.dp))
-                                                Text(
-                                                    "D:" + java.text.SimpleDateFormat("dd MMM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(sms.receivedDate)) + " / S:" + (if (sms.sentDate > 0L) java.text.SimpleDateFormat("dd MMM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(sms.sentDate)) else "—"),
-                                                    color = if (darkGlass) Color(0xFF8FA2BD) else Color(0xFF7C8792),
-                                                    fontSize = 8.sp
-                                                )
-                                            }
                                             if (outgoing) {
                                                 Spacer(Modifier.width(5.dp))
                                                 Text(

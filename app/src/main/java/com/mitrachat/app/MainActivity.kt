@@ -58,6 +58,8 @@ private data class SmsItem(
     val address: String,
     val body: String,
     val date: Long,
+    val receivedDate: Long,
+    val sentDate: Long,
     val type: Int,
     val read: Boolean
 )
@@ -305,6 +307,8 @@ private fun loadSms(context: Context): List<SmsItem> {
                     address = if (addressIndex >= 0) cursor.getString(addressIndex).orEmpty() else "Unknown",
                     body = if (bodyIndex >= 0) cursor.getString(bodyIndex).orEmpty() else "",
                     date = messageDate,
+                    receivedDate = receivedDate,
+                    sentDate = sentDate,
                     type = messageType,
                     read = readIndex < 0 || cursor.getInt(readIndex) == 1
                 )
@@ -984,6 +988,14 @@ private fun MitraChatHome(activity: MainActivity) {
                                         Text(sms.body, color = if (darkGlass) Color(0xFFF1F5FC) else Ink, fontSize = 15.sp)
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End, modifier = Modifier.align(Alignment.End)) {
                                             Text(java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault()).format(java.util.Date(sms.date)), color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 10.sp)
+                                            if (!outgoing) {
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(
+                                                    "D:" + java.text.SimpleDateFormat("dd MMM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(sms.receivedDate)) + " / S:" + (if (sms.sentDate > 0L) java.text.SimpleDateFormat("dd MMM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(sms.sentDate)) else "—"),
+                                                    color = if (darkGlass) Color(0xFF8FA2BD) else Color(0xFF7C8792),
+                                                    fontSize = 8.sp
+                                                )
+                                            }
                                             if (outgoing) {
                                                 Spacer(Modifier.width(5.dp))
                                                 Text(

@@ -56,41 +56,6 @@ private val GlassBorder = Color.White.copy(alpha = 0.88f)
 private val GlassSurface = Color.White.copy(alpha = 0.46f)
 private val GlassBlue = Color(0xFFB9DDF7).copy(alpha = 0.54f)
 
-private data class SmsItem(
-    val id: Long,
-    val address: String,
-    val body: String,
-    val date: Long,
-    val receivedDate: Long,
-    val sentDate: Long,
-    val type: Int,
-    val read: Boolean
-)
-
-private data class ContactItem(val name: String, val number: String)
-
-private data class InternetConversationItem(
-    val id: String,
-    val peerUid: String,
-    val peerName: String,
-    val lastMessage: String,
-    val lastMessageAt: Long
-)
-
-private data class InternetMessageItem(
-    val id: String,
-    val senderUid: String,
-    val text: String,
-    val sentAt: Long
-)
-
-private data class ChatListRow(
-    val key: String,
-    val timestamp: Long,
-    val sms: SmsItem? = null,
-    val internet: InternetConversationItem? = null
-)
-
 private fun markOutgoingMessage(context: Context, messageUri: Uri?) {
     val id = messageUri?.lastPathSegment ?: return
     context.getSharedPreferences("outgoing_sms", Context.MODE_PRIVATE)

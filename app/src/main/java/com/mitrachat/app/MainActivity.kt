@@ -1461,9 +1461,20 @@ private fun SmsRow(sms: SmsItem, displayName: String?, darkGlass: Boolean, onCli
             Text((displayName ?: sms.address).take(1).uppercase(), color = if (darkGlass) Color(0xFFB9D8FF) else Brand, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
         }
         Column(modifier = Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.Center) {
-            Text(displayName ?: sms.address, color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 16.sp, fontWeight = if (!sms.read && sms.type == Telephony.Sms.MESSAGE_TYPE_INBOX) FontWeight.Bold else FontWeight.SemiBold)
+            Text(displayName ?: sms.address, color = if (darkGlass) Color(0xFFF3F6FF) else Ink, fontSize = 16.sp, fontWeight = if (!sms.read && sms.type == Telephony.Sms.MESSAGE_TYPE_INBOX) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1)
             Spacer(modifier = Modifier.size(4.dp))
             Text(sms.body, color = if (darkGlass) Color(0xFFB7C4D9) else Muted, fontSize = 13.sp, fontWeight = if (!sms.read && sms.type == Telephony.Sms.MESSAGE_TYPE_INBOX) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+        }
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.Center) {
+            Text(
+                java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault()).format(java.util.Date(sms.date)),
+                color = if (darkGlass) Color(0xFFB7C4D9) else Muted,
+                fontSize = 10.sp
+            )
+            if (!sms.read && sms.type == Telephony.Sms.MESSAGE_TYPE_INBOX) {
+                Spacer(Modifier.height(7.dp))
+                Box(Modifier.size(8.dp).background(Brand, CircleShape))
+            }
         }
     }
 }

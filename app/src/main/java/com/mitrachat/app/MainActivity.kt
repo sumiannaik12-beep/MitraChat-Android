@@ -161,9 +161,14 @@ class MainActivity : ComponentActivity() {
             registerReceiver(deliveryStatusListener, filter)
         }
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(
+            val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+            MaterialTheme(colorScheme = if (systemDark) darkColorScheme(
+                primary = Color(0xFF9CCBFF),
+                background = Color(0xFF101114),
+                surface = Color(0xFF1A1B1F)
+            ) else lightColorScheme(
                 primary = Brand,
-                background = Canvas,
+                background = Color.White,
                 surface = Color.White
             )) {
                 MitraChatHome(this)
@@ -327,7 +332,7 @@ private fun MitraChatHome(activity: MainActivity) {
     var showUnreadOnly by remember { mutableStateOf(false) }
     var showContacts by remember { mutableStateOf(false) }
     var showActions by remember { mutableStateOf(false) }
-    var darkGlass by remember { mutableStateOf(activity.getSharedPreferences("mitra_settings", Context.MODE_PRIVATE).getBoolean("dark_glass", false)) }
+    val darkGlass = androidx.compose.foundation.isSystemInDarkTheme()
     var showSettings by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf("Chats") }
     var chatCategory by remember { mutableStateOf("Internet") }
@@ -606,7 +611,7 @@ private fun MitraChatHome(activity: MainActivity) {
         Box(
             modifier = Modifier.fillMaxSize().background(
                 Brush.linearGradient(
-                    colors = if (darkGlass) listOf(Color(0xFF080D18), Color(0xFF111A2B), Color(0xFF101522)) else listOf(Color(0xFFEAF3FF), Color(0xFFF7F1FF), Color(0xFFE8F7F7))
+                    colors = if (darkGlass) listOf(Color(0xFF080D18), Color(0xFF111A2B), Color(0xFF101522)) else listOf(Color.White, Color.White, Color.White)
                 )
             )
         ) {
@@ -614,7 +619,7 @@ private fun MitraChatHome(activity: MainActivity) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 18.dp, bottom = 12.dp)
                         .background(
-                            Brush.linearGradient(if (darkGlass) listOf(Color(0xFF26364F).copy(alpha = 0.82f), Color(0xFF18243A).copy(alpha = 0.70f), Color(0xFF344968).copy(alpha = 0.52f)) else listOf(Color.White.copy(alpha = 0.78f), Color(0xFFE3EEFF).copy(alpha = 0.38f), Color.White.copy(alpha = 0.58f))),
+                            Brush.linearGradient(if (darkGlass) listOf(Color(0xFF26364F).copy(alpha = 0.82f), Color(0xFF18243A).copy(alpha = 0.70f), Color(0xFF344968).copy(alpha = 0.52f)) else listOf(Color.White, Color.White, Color.White)),
                             RoundedCornerShape(28.dp)
                         )
                         .border(1.dp, GlassBorder, RoundedCornerShape(28.dp))
@@ -1193,19 +1198,6 @@ private fun MitraChatHome(activity: MainActivity) {
                         colors = CardDefaults.cardColors(containerColor = panel)
                     ) {
                         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                            Text("APPEARANCE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = secondaryText, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
-                            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("◐", fontSize = 22.sp, color = primaryText, modifier = Modifier.padding(end = 14.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text("Dark Liquid Glass", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = primaryText)
-                                    Text(if (darkGlass) "Dark theme enabled" else "Light theme enabled", fontSize = 12.sp, color = secondaryText)
-                                }
-                                Switch(checked = darkGlass, onCheckedChange = {
-                                    darkGlass = it
-                                    activity.getSharedPreferences("mitra_settings", Context.MODE_PRIVATE).edit().putBoolean("dark_glass", it).apply()
-                                })
-                            }
-                            HorizontalDivider(color = outline.copy(alpha = 0.55f))
                             Text("MESSAGING", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = secondaryText, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
                             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text("▤", fontSize = 22.sp, color = primaryText, modifier = Modifier.padding(end = 14.dp))
@@ -1447,7 +1439,7 @@ private fun SmsRow(sms: SmsItem, displayName: String?, darkGlass: Boolean, onCli
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)
             .background(
-                Brush.linearGradient(if (darkGlass) listOf(Color(0xFF293A54).copy(alpha = 0.88f), Color(0xFF18263B).copy(alpha = 0.76f), Color(0xFF344968).copy(alpha = 0.62f)) else listOf(Color.White.copy(alpha = 0.76f), Color(0xFFDCEBFA).copy(alpha = 0.34f), Color.White.copy(alpha = 0.58f))),
+                Brush.linearGradient(if (darkGlass) listOf(Color(0xFF293A54).copy(alpha = 0.88f), Color(0xFF18263B).copy(alpha = 0.76f), Color(0xFF344968).copy(alpha = 0.62f)) else listOf(Color.White, Color.White, Color.White)),
                 RoundedCornerShape(24.dp)
             )
             .border(1.dp, if (darkGlass) Color(0xFF9ABCE8).copy(alpha = 0.42f) else GlassBorder, RoundedCornerShape(24.dp))

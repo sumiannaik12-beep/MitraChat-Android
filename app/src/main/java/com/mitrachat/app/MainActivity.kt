@@ -610,7 +610,7 @@ private fun MitraChatHome(activity: MainActivity) {
                 )
             )
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize().animateContentSize()) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 18.dp, bottom = 12.dp)
                         .background(
@@ -727,7 +727,7 @@ private fun MitraChatHome(activity: MainActivity) {
 
                 if (selectedAddress == null && selectedInternetConversationId == null && selectedTab == "Chats" && !showSettings) {
                     val accountSignedIn = FirebaseAuth.getInstance().currentUser != null
-                    Column(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().animateContentSize()) {
                         val visibleItems = remember(smsItems, showUnreadOnly, search, contactNames) {
                             smsItems
                                 .asSequence()
@@ -1157,7 +1157,7 @@ private fun MitraChatHome(activity: MainActivity) {
                 val secondaryText = if (darkGlass) Color(0xFFB7C4D9) else Muted
                 val outline = if (darkGlass) Color(0xFF9ABCE8).copy(alpha = 0.42f) else Color.White.copy(alpha = 0.9f)
                 Column(
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize().animateContentSize()
                         .background(Brush.linearGradient(if (darkGlass) listOf(Color(0xFF080D18), Color(0xFF111A2B), Color(0xFF101522)) else listOf(Color(0xFFEAF3FF), Color(0xFFF7F1FF), Color(0xFFE8F7F7))))
                         .padding(horizontal = 18.dp, vertical = 18.dp)
                         .verticalScroll(androidx.compose.foundation.rememberScrollState())

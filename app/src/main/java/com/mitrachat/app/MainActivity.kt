@@ -440,9 +440,22 @@ private fun MitraChatHome(activity: MainActivity) {
         allContacts = if (contactsGranted) withContext(Dispatchers.IO) { loadAllContacts(activity) } else emptyList()
     }
 
-    LaunchedEffect(smsItems, contactsGranted, permissionRefresh) {
+    LaunchedEffect(smsItems, allContacts, contactsGranted, permissionRefresh) {
         contactNames = if (contactsGranted) {
-            withContext(Dispatchers.IO) { loadContactNames(activity, smsItems.map { it.address }.toSet()) }
+            withContext(Dispatchers.Default) {
+                val namesByNumber = allContacts.associateBy(
+                    { PhoneNumberUtils.normalizeNumber(it.number) },
+                    { it.name }
+                )
+                smsItems.asSequence()
+                    .map { it.address }
+                    .distinct()
+                    .mapNotNull { address ->
+                        val normalized = PhoneNumberUtils.normalizeNumber(address)
+                        namesByNumber[normalized]?.let { name -> address to name }
+                    }
+                    .toMap()
+            }
         } else {
             emptyMap()
         }

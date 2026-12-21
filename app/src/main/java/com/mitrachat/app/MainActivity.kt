@@ -901,13 +901,6 @@ private fun MitraChatHome(activity: MainActivity) {
                                     }
                                 }
                             }
-                            if (showDay) {
-                                Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp), horizontalArrangement = Arrangement.Center) {
-                                    Surface(color = Color(0xFFE1E7EE), shape = RoundedCornerShape(16.dp)) {
-                                        Text(dayFormat.format(java.util.Date(sms.date)), color = Muted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp))
-                                    }
-                                }
-                            }
                         }
                     }
                     if (replyStatus.isNotBlank()) Text(replyStatus, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp))

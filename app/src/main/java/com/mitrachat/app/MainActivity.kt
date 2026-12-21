@@ -465,7 +465,7 @@ private fun MitraChatHome(activity: MainActivity) {
         }
     }
 
-    LaunchedEffect(isDefault, permissionRefresh) {
+    LaunchedEffect(resumeTick, isDefault, hasSmsPermissions) {
         if (!isDefault) {
             smsItems = emptyList()
             inboxStatus = "MitraChat is not the active default SMS app."
@@ -795,7 +795,7 @@ private fun MitraChatHome(activity: MainActivity) {
                                                             arrayOf(sms.address)
                                                         )
                                                     }
-                                                    smsItems = withContext(Dispatchers.IO) { loadSms(activity) }
+                                                    smsItems = smsItems.map { item -> if (sameSmsAddress(item.address, sms.address) && item.type == Telephony.Sms.MESSAGE_TYPE_INBOX) item.copy(read = true) else item }
                                                 }
                                             }
                                         }
@@ -851,7 +851,7 @@ private fun MitraChatHome(activity: MainActivity) {
                             Text(if (showUnreadOnly) "No unread SMS found." else "No matching SMS found.", color = Muted, modifier = Modifier.padding(22.dp))
                         } else if (isDefault) {
                             LazyColumn(modifier = Modifier.fillMaxSize()) {
-                                items(visibleItems) { sms -> SmsRow(sms, contactNames[sms.address], darkGlass) {
+                                items(visibleItems, key = { it.id }) { sms -> SmsRow(sms, contactNames[sms.address], darkGlass) {
                                     selectedAddress = sms.address
                                     replyStatus = ""
                                     scope.launch {
@@ -864,7 +864,7 @@ private fun MitraChatHome(activity: MainActivity) {
                                                 arrayOf(sms.address)
                                             )
                                         }
-                                        smsItems = withContext(Dispatchers.IO) { loadSms(activity) }
+                                        smsItems = smsItems.map { item -> if (sameSmsAddress(item.address, sms.address) && item.type == Telephony.Sms.MESSAGE_TYPE_INBOX) item.copy(read = true) else item }
                                     }
                                 } }
                             }

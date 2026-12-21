@@ -901,6 +901,13 @@ private fun MitraChatHome(activity: MainActivity) {
                                     }
                                 }
                             }
+                            if (showDay) {
+                                Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp), horizontalArrangement = Arrangement.Center) {
+                                    Surface(color = Color(0xFFE1E7EE), shape = RoundedCornerShape(16.dp)) {
+                                        Text(dayFormat.format(java.util.Date(sms.date)), color = Muted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp))
+                                    }
+                                }
+                            }
                         }
                     }
                     if (replyStatus.isNotBlank()) Text(replyStatus, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp))
@@ -967,14 +974,7 @@ private fun MitraChatHome(activity: MainActivity) {
                             val outgoing = isOutgoingMessage(activity, sms)
                             val dateFormat = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.getDefault())
                             val dayFormat = java.text.SimpleDateFormat("EEE, dd MMM", java.util.Locale.getDefault())
-                            val showDay = index == 0 || (index > 0 && dateFormat.format(java.util.Date(threadItems[index - 1].date)) != dateFormat.format(java.util.Date(sms.date)))
-                            if (showDay) {
-                                Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp), horizontalArrangement = Arrangement.Center) {
-                                    Surface(color = Color(0xFFE1E7EE), shape = RoundedCornerShape(16.dp)) {
-                                        Text(dayFormat.format(java.util.Date(sms.date)), color = Muted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp))
-                                    }
-                                }
-                            }
+                            val showDay = index == threadItems.lastIndex || (index < threadItems.lastIndex && dateFormat.format(java.util.Date(threadItems[index + 1].date)) != dateFormat.format(java.util.Date(sms.date)))
                             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = if (outgoing) Arrangement.End else Arrangement.Start) {
                                 Surface(
                                     color = if (darkGlass) { if (outgoing) Color(0xFF244A70).copy(alpha = 0.76f) else Color(0xFF263247).copy(alpha = 0.76f) } else if (outgoing) GlassBlue else GlassSurface,

@@ -477,9 +477,11 @@ private fun MitraChatHome(activity: MainActivity) {
                 val loaded = withContext(Dispatchers.IO) { loadSms(activity) }
                 smsItems = loaded
                 inboxStatus = "SMS access OK • ${loaded.size} messages found"
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
-                smsItems = emptyList()
-                inboxStatus = "Could not read SMS: ${error.javaClass.simpleName}: ${error.message ?: "unknown error"}"
+                // Keep the last successfully loaded SMS list if a refresh fails.
+                inboxStatus = "Could not refresh SMS: ${error.javaClass.simpleName}: ${error.message ?: "unknown error"}"
             }
         }
     }

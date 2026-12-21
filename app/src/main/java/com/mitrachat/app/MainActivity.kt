@@ -1053,7 +1053,6 @@ private fun MitraChatHome(activity: MainActivity) {
                             }
                         }
                     }
-                    }
                     if (replyStatus.isNotBlank()) Text(replyStatus, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)

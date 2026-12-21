@@ -887,6 +887,11 @@ private fun MitraChatHome(activity: MainActivity) {
                         }
                     }
                 } else if (selectedInternetConversationId != null) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = true,
+                        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(170)) +
+                            androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(190)) { it / 18 }
+                    ) {
                     LazyColumn(
                         modifier = Modifier.weight(1f).fillMaxWidth()
                             .background((if (darkGlass) Color(0xFF0E1727) else Color.White).copy(alpha = 0.20f), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
@@ -919,6 +924,7 @@ private fun MitraChatHome(activity: MainActivity) {
                                 }
                             }
                         }
+                    }
                     }
                     if (replyStatus.isNotBlank()) Text(replyStatus, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp))
                     Row(
@@ -979,6 +985,11 @@ private fun MitraChatHome(activity: MainActivity) {
                     val threadItems = remember(smsItems, selectedAddress) {
                         smsItems.filter { sms -> sameSmsAddress(sms.address, selectedAddress.orEmpty()) }.sortedByDescending { it.date }
                     }
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = true,
+                        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(170)) +
+                            androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(190)) { it / 18 }
+                    ) {
                     LazyColumn(reverseLayout = true, modifier = Modifier.weight(1f).fillMaxWidth().background((if (darkGlass) Color(0xFF0E1727) else Color.White).copy(alpha = 0.20f), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).padding(horizontal = 12.dp)) {
                         itemsIndexed(threadItems, key = { _, sms -> sms.id }) { index, sms ->
                             val outgoing = isOutgoingMessage(activity, sms)
@@ -1044,6 +1055,7 @@ private fun MitraChatHome(activity: MainActivity) {
                                 }
                             }
                         }
+                    }
                     }
                     if (replyStatus.isNotBlank()) Text(replyStatus, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp))
                     Row(
